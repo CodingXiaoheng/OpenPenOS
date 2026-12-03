@@ -1,30 +1,79 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Reproducible Debian Bookworm arm64 minbase builder for /userdisk/.openpenos_root
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUT_TAR="${ROOT_DIR}/out/openpenos-debian-bookworm-arm64.tar.zst"
-STAGE_DIR="${ROOT_DIR}/build/debian-rootfs"
-DEBIAN_MIRROR="${DEBIAN_MIRROR:-https://deb.debian.org/debian}"
-
+# Reproducible rootless Debian Bookworm arm64 minbase builder for /userdisk/.openpenos_root
 if [ "$(id -u)" -ne 0 ]; then
-    echo "Usage: sudo $0  (debootstrap requires root or fakeroot privileges)" >&2
-    exit 1
+    exec unshare -Urm --map-auto "$0" "$@"
 fi
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+OUT_TAR="${ROOT_DIR}/out/openpenos-debian-bookworm-arm64.tar.gz"
+STAGE_DIR="${ROOT_DIR}/build/debian-rootfs"
+DEBIAN_MIRROR="${DEBIAN_MIRROR:-http://mirrors.tuna.tsinghua.edu.cn/debian}"
+FALLBACK_MIRROR="http://deb.debian.org/debian"
+
+STAGE_CACHE="/home/xiaoheng/Documents/youdao/RK_MTP_DebugTool/.build_cache/initramfs_stage"
+ADBD_BIN="${ADBD_BIN:-${STAGE_CACHE}/usr/bin/adbd}"
+LIBCRYPTO11="${LIBCRYPTO11:-${STAGE_CACHE}/lib64/libcrypto.so.1.1}"
+LIBATOMIC1="${LIBATOMIC1:-${STAGE_CACHE}/lib64/libatomic.so.1}"
 
 mkdir -p "$(dirname "${OUT_TAR}")" "${STAGE_DIR}"
 
+cleanup_mounts() {
+    for mp in "${STAGE_DIR}/dev/pts" "${STAGE_DIR}/dev/shm" "${STAGE_DIR}/dev/null" \
+              "${STAGE_DIR}/dev/zero" "${STAGE_DIR}/dev/full" "${STAGE_DIR}/dev/random" \
+              "${STAGE_DIR}/dev/urandom" "${STAGE_DIR}/dev/tty" "${STAGE_DIR}/dev" \
+              "${STAGE_DIR}/proc" "${STAGE_DIR}/sys"; do
+        umount -lf "${mp}" 2>/dev/null || true
+    done
+}
+trap cleanup_mounts EXIT
+
+PKGS="systemd,systemd-sysv,udev,dbus,kmod,procps,iproute2,iputils-ping,openssh-server,alsa-utils,i2c-tools,evtest,v4l-utils,libdrm-tests,less,nano,ca-certificates"
+
 if [ ! -x "${STAGE_DIR}/bin/bash" ]; then
+    rm -rf "${STAGE_DIR}"
+    mkdir -p "${STAGE_DIR}"
     echo "[rootfs] Bootstrapping Debian bookworm arm64 minbase..."
-    debootstrap --arch=arm64 --variant=minbase \
-        --include=systemd,systemd-sysv,udev,dbus,openssh-server,iproute2,iputils-ping,alsa-utils,i2c-tools,evtest,v4l-utils,procps,kmod,less,nano,ca-certificates \
-        bookworm "${STAGE_DIR}" "${DEBIAN_MIRROR}"
+    if ! debootstrap --arch=arm64 --variant=minbase --include="${PKGS}" bookworm "${STAGE_DIR}" "${DEBIAN_MIRROR}"; then
+        echo "[rootfs] Primary mirror failed; retrying with ${FALLBACK_MIRROR}..."
+        cleanup_mounts
+        rm -rf "${STAGE_DIR}"
+        mkdir -p "${STAGE_DIR}"
+        debootstrap --arch=arm64 --variant=minbase --include="${PKGS}" bookworm "${STAGE_DIR}" "${FALLBACK_MIRROR}"
+    fi
 fi
 
-echo "[rootfs] Applying embedded flash-wear & low-RAM optimizations..."
-echo "openpenos" > "${STAGE_DIR}/etc/hostname"
+cleanup_mounts
 
-# Volatile journald (max 8 MiB in RAM, zero background eMMC writes)
+echo "[rootfs] Applying OpenPenOS embedded configurations..."
+echo "openpenos" > "${STAGE_DIR}/etc/hostname"
+cat > "${STAGE_DIR}/etc/hosts" << 'EOF'
+127.0.0.1 localhost openpenos
+::1       localhost ip6-localhost ip6-loopback
+EOF
+
+# Set root password to 'openpenos' for SSH / serial console login
+PASS_HASH="$(openssl passwd -6 openpenos)"
+sed -i "s|^root:[^:]*:|root:${PASS_HASH}:|" "${STAGE_DIR}/etc/shadow"
+sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin yes/' "${STAGE_DIR}/etc/ssh/sshd_config" 2>/dev/null || true
+
+# Copy built kernel modules if available
+if [ -d "${ROOT_DIR}/out/youdao-x3s/modules/lib/modules" ]; then
+    mkdir -p "${STAGE_DIR}/lib/modules"
+    cp -a "${ROOT_DIR}/out/youdao-x3s/modules/lib/modules/"* "${STAGE_DIR}/lib/modules/"
+fi
+
+# 1. Hardware Watchdog seamless takeover by systemd PID 1 (prevents 25s U-Boot WDT reset)
+mkdir -p "${STAGE_DIR}/etc/systemd/system.conf.d"
+cat > "${STAGE_DIR}/etc/systemd/system.conf.d/10-openpenos-watchdog.conf" << 'EOF'
+[Manager]
+RuntimeWatchdogSec=10s
+RebootWatchdogSec=25s
+DefaultTimeoutStopSec=10s
+EOF
+
+# 2. Volatile journald & tmpfs runtime dirs (protects eMMC flash wear & power-cut safety)
 mkdir -p "${STAGE_DIR}/etc/systemd/journald.conf.d"
 cat > "${STAGE_DIR}/etc/systemd/journald.conf.d/10-volatile.conf" << 'EOF'
 [Journal]
@@ -32,15 +81,138 @@ Storage=volatile
 RuntimeMaxUse=8M
 EOF
 
-# Mount /tmp and /var/log on tmpfs
 cat > "${STAGE_DIR}/etc/fstab" << 'EOF'
 tmpfs /tmp     tmpfs nosuid,nodev,size=128M 0 0
 tmpfs /var/log tmpfs nosuid,nodev,size=16M  0 0
 EOF
 
-# Disable unnecessary background timers
-chroot "${STAGE_DIR}" systemctl mask apt-daily.timer apt-daily-upgrade.timer e2scrub_all.timer 2>/dev/null || true
+# 3. Bundle unauthenticated root adbd + OpenSSL 1.1 & libatomic runtime
+mkdir -p "${STAGE_DIR}/opt/openpenos/adbd" "${STAGE_DIR}/usr/local/sbin" "${STAGE_DIR}/mnt/userdisk"
+cp -f "${ADBD_BIN}" "${STAGE_DIR}/opt/openpenos/adbd/adbd"
+cp -f "${LIBCRYPTO11}" "${STAGE_DIR}/opt/openpenos/adbd/libcrypto.so.1.1"
+cp -f "${LIBATOMIC1}" "${STAGE_DIR}/opt/openpenos/adbd/libatomic.so.1"
+chmod 0755 "${STAGE_DIR}/opt/openpenos/adbd/adbd"
 
-tar --numeric-owner -C "${STAGE_DIR}" -I 'zstd -T0 -10' -cf "${OUT_TAR}" .
-echo "[rootfs] Packaged Debian rootfs archive: ${OUT_TAR}"
+cat > "${STAGE_DIR}/usr/local/sbin/openpenos-usb-gadget.sh" << 'EOF'
+#!/bin/sh
+set -eu
+
+log_kmsg() {
+    echo "<6>[openpenos-usb] $*" > /dev/kmsg 2>/dev/null || true
+    echo "[openpenos-usb] $*" > /dev/pmsg0 2>/dev/null || true
+}
+
+SERIAL="2BB0600001918269"
+if grep -q "androidboot.serialno=" /proc/cmdline 2>/dev/null; then
+    SERIAL="$(sed -n 's/.*androidboot.serialno=\([^ ]*\).*/\1/p' /proc/cmdline)"
+fi
+
+mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config
+G="/sys/kernel/config/usb_gadget/rockchip"
+
+if [ ! -d "${G}" ]; then
+    mkdir -p "${G}" "${G}/strings/0x409" "${G}/configs/b.1/strings/0x409" "${G}/functions/ffs.adb"
+    echo 0x2207 > "${G}/idVendor"
+    echo 0x0011 > "${G}/idProduct"
+    echo 0x0310 > "${G}/bcdDevice"
+    echo 0x0200 > "${G}/bcdUSB"
+    echo "OpenPenOS" > "${G}/strings/0x409/manufacturer"
+    echo "OpenPenOS-X3S-Debian-Rescue" > "${G}/strings/0x409/product"
+    echo "${SERIAL}" > "${G}/strings/0x409/serialnumber"
+    echo 500 > "${G}/configs/b.1/MaxPower"
+    echo "adb" > "${G}/configs/b.1/strings/0x409/configuration"
+
+    # Microsoft OS Descriptors for driverless WinUSB binding on Windows
+    echo 1 > "${G}/os_desc/use" 2>/dev/null || true
+    echo 0x1 > "${G}/os_desc/b_vendor_code" 2>/dev/null || true
+    echo "MSFT100" > "${G}/os_desc/qw_sign" 2>/dev/null || true
+    ln -sf "${G}/configs/b.1" "${G}/os_desc/b.1" 2>/dev/null || true
+
+    ln -sf "${G}/functions/ffs.adb" "${G}/configs/b.1/ffs.adb"
+fi
+
+mkdir -p /dev/usb-ffs/adb
+mountpoint -q /dev/usb-ffs/adb || mount -t functionfs adb /dev/usb-ffs/adb
+
+# Launch unauthenticated root adbd and wait for FunctionFS ep1 descriptor write BEFORE UDC bind
+LD_LIBRARY_PATH=/opt/openpenos/adbd /opt/openpenos/adbd/adbd &
+ADBD_PID="$!"
+
+for _ in $(seq 1 50); do
+    [ -e /dev/usb-ffs/adb/ep1 ] && break
+    sleep 0.1
+done
+
+UDC=""
+for _ in $(seq 1 50); do
+    UDC="$(ls /sys/class/udc 2>/dev/null | head -n 1 || true)"
+    [ -n "${UDC}" ] && break
+    sleep 0.1
+done
+
+if [ -n "${UDC}" ]; then
+    echo "" > "${G}/UDC" 2>/dev/null || true
+    echo "${UDC}" > "${G}/UDC"
+    log_kmsg "ADB gadget bound to UDC=${UDC} (adbd pid=${ADBD_PID})"
+else
+    log_kmsg "ERROR: No UDC found in /sys/class/udc!"
+fi
+
+# Write post-boot hardware verification report onto userdisk
+{
+    echo "=== OpenPenOS Stage-1 Boot Report ($(date -Is 2>/dev/null || true)) ==="
+    uname -a
+    echo "--- UDC ---"
+    ls -la /sys/class/udc 2>&1 || true
+    echo "--- DRM ---"
+    ls -la /sys/class/drm /dev/dri 2>&1 || true
+    echo "--- INPUT ---"
+    cat /proc/bus/input/devices 2>&1 || true
+    echo "--- ALSA ---"
+    cat /proc/asound/cards 2>&1 || true
+    echo "--- LEDS & BACKLIGHT ---"
+    ls -la /sys/class/leds /sys/class/backlight 2>&1 || true
+    echo "--- V4L2 ---"
+    ls -la /dev/video* /dev/media* /dev/v4l-subdev* 2>&1 || true
+    echo "--- DMESG TAIL ---"
+    dmesg | tail -n 80 2>&1 || true
+} > /mnt/userdisk/.openpenos_boot_report.txt 2>&1 || true
+sync
+
+wait "${ADBD_PID}"
+EOF
+chmod 0755 "${STAGE_DIR}/usr/local/sbin/openpenos-usb-gadget.sh"
+
+cat > "${STAGE_DIR}/etc/systemd/system/openpenos-usb-gadget.service" << 'EOF'
+[Unit]
+Description=OpenPenOS USB ADB Gadget and Hardware Probe Logger
+DefaultDependencies=no
+After=systemd-udevd.service sys-kernel-config.mount
+Before=sysinit.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/openpenos-usb-gadget.sh
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=sysinit.target
+EOF
+
+# Enable openpenos-usb-gadget & mask unneeded desktop/cloud timers
+mkdir -p "${STAGE_DIR}/etc/systemd/system/sysinit.target.wants"
+ln -sf /etc/systemd/system/openpenos-usb-gadget.service \
+    "${STAGE_DIR}/etc/systemd/system/sysinit.target.wants/openpenos-usb-gadget.service"
+
+for unit in apt-daily.timer apt-daily-upgrade.timer e2scrub_all.timer fstrim.timer systemd-networkd-wait-online.service; do
+    ln -sf /dev/null "${STAGE_DIR}/etc/systemd/system/${unit}"
+done
+
+# Clean apt package cache inside rootfs to keep image compact
+rm -rf "${STAGE_DIR}/var/cache/apt/archives/"*.deb "${STAGE_DIR}/var/lib/apt/lists/"*
+
+echo "[rootfs] Creating ${OUT_TAR} (gzip for BusyBox tar compatibility on stock X3S)..."
+tar --numeric-owner -C "${STAGE_DIR}" -czf "${OUT_TAR}" .
+echo "[rootfs] Done:"
 ls -lh "${OUT_TAR}"

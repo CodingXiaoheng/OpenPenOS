@@ -45,5 +45,27 @@ cat > "${PROFILE_DIR}/profile.json" << EOF
 }
 EOF
 
+echo "[usb-ramboot] Checking if device is in ADB OS to pre-enter Rockusb Loader cleanly..."
+if adb devices | grep -qE '[0-9A-Za-z]+[[:space:]]+device$'; then
+    adb reboot loader || true
+    sleep 3
+fi
+
 echo "[usb-ramboot] Booting ${ITB_PATH} in pure RAM via Maskrom -> Fastboot..."
-exec "${RK_RESCUE_BIN}" boot --profiles-dir "${PROFILE_ROOT}" --profile "${BOARD}"
+"${RK_RESCUE_BIN}" boot --profiles-dir "${PROFILE_ROOT}" --profile "${BOARD}" || true
+
+echo "[usb-ramboot] Waiting for ADB enumeration..."
+adb wait-for-device
+KVER="$(adb shell 'uname -r' | tr -d '\r')"
+OS_NAME="$(adb shell '. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME"' | tr -d '\r')"
+echo "[usb-ramboot] Connected! Kernel=${KVER}, OS=${OS_NAME}"
+case "${KVER}" in
+    6.1*)
+        echo "[usb-ramboot] SUCCESS: OpenPenOS 6.1 + Debian is running in pure RAM!"
+        exit 0
+        ;;
+    *)
+        echo "[usb-ramboot] ERROR: Device is running ${KVER} instead of OpenPenOS 6.1." >&2
+        exit 1
+        ;;
+esac

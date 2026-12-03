@@ -16,10 +16,11 @@ dtb:
 	@cp -f build/kernel-$(BOARD)/arch/arm64/boot/dts/rockchip/rk3566-$(BOARD).dtb out/$(BOARD)/rk3566-$(BOARD).dtb
 
 ramboot:
+	BOARD=$(BOARD) ./tools/build-initramfs.sh
 	BOARD=$(BOARD) ./tools/pack-ramboot.sh
 
 rootfs:
-	sudo ./rootfs/build-debian-rootfs.sh
+	./rootfs/build-debian-rootfs.sh
 
 clean:
 	rm -rf build out

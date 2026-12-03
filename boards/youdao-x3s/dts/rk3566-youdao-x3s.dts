@@ -25,7 +25,7 @@
 	};
 
 	chosen: chosen {
-		bootargs = "earlycon=uart8250,mmio32,0xfe660000 console=ttyFIQ0 rw rootwait";
+		bootargs = "earlycon=uart8250,mmio32,0xfe660000 console=ttyFIQ0 usbcore.autosuspend=-1 printk.devkmsg=on rw rootwait";
 	};
 
 	vcc3v8_sys: vcc3v8-sys {
@@ -148,16 +148,6 @@
 		compatible = "simple-audio-card";
 		simple-audio-card,name = "rockchip,rk817-codec";
 		simple-audio-card,mclk-fs = <256>;
-		simple-audio-card,widgets =
-			"Microphone", "Mic Jack",
-			"Headphone", "Headphone Jack",
-			"Speaker", "Speaker";
-		simple-audio-card,routing =
-			"Mic Jack", "MICBIAS1",
-			"IN1P", "Mic Jack",
-			"Headphone Jack", "HPOL",
-			"Headphone Jack", "HPOR",
-			"Speaker", "SPKO";
 
 		simple-audio-card,dai-link@0 {
 			format = "i2s";
@@ -280,7 +270,7 @@
 		interrupt-parent = <&gpio0>;
 		interrupts = <RK_PB7 IRQ_TYPE_LEVEL_LOW>;
 		pinctrl-names = "default";
-		pinctrl-0 = <&fusb0_int &typec_switch_gpio>;
+		pinctrl-0 = <&fusb0_int>;
 		status = "okay";
 	};
 
@@ -679,6 +669,7 @@
 /* Display: VOP2 VP0 -> MIPI-DSI0 -> Sitronix ST7701S (480x800, 2-lane) */
 &vop {
 	status = "okay";
+	vop-supply = <&vdd_buck2>;
 	assigned-clocks = <&cru DCLK_VOP0>, <&cru DCLK_VOP1>;
 	assigned-clock-parents = <&pmucru PLL_HPLL>, <&cru PLL_VPLL>;
 };
@@ -697,6 +688,7 @@
 	panel@0 {
 		compatible = "simple-panel-dsi";
 		reg = <0>;
+		bpc = <8>;
 		backlight = <&backlight>;
 		power-supply = <&vcc_lcd>;
 		pinctrl-names = "default";
@@ -883,6 +875,15 @@
 };
 
 /* USB OTG (forced High-Speed peripheral during initial kernel bring-up; OTG role-switch in Stage 3) */
+&gpio0 {
+	typec-usb-mux-hog {
+		gpio-hog;
+		gpios = <RK_PB6 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "typec-dpdm-usb-mux";
+	};
+};
+
 &usb2phy0 {
 	status = "okay";
 };
@@ -897,10 +898,12 @@
 
 &usbdrd_dwc3 {
 	dr_mode = "peripheral";
+	/delete-property/ usb-role-switch;
+	/delete-property/ role-switch-default-mode;
+	/delete-property/ extcon;
 	maximum-speed = "high-speed";
 	phys = <&u2phy0_otg>;
 	phy-names = "usb2-phy";
-	extcon = <&usb2phy0>;
 	snps,dis_u2_susphy_quirk;
 	status = "okay";
 };
