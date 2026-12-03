@@ -1,0 +1,162 @@
+Pinmux settings per pin
+Format: pin (name): mux_owner gpio_owner hog?
+pin 0 (gpio0-0): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 1 (gpio0-1): fe710000.tsadc (GPIO UNCLAIMED) function tsadc group tsadcm0-shut
+pin 2 (gpio0-2): 0-0020 (GPIO UNCLAIMED) function pmic group soc_slppin_gpio
+pin 3 (gpio0-3): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 4 (gpio0-4): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 5 (gpio0-5): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 6 (gpio0-6): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 7 (gpio0-7): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 8 (gpio0-8): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 9 (gpio0-9): fdd40000.i2c (GPIO UNCLAIMED) function i2c0 group i2c0-xfer
+pin 10 (gpio0-10): fdd40000.i2c (GPIO UNCLAIMED) function i2c0 group i2c0-xfer
+pin 11 (gpio0-11): fe5a0000.i2c (GPIO UNCLAIMED) function i2c1 group i2c1-xfer
+pin 12 (gpio0-12): fe5a0000.i2c (GPIO UNCLAIMED) function i2c1 group i2c1-xfer
+pin 13 (gpio0-13): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 14 (gpio0-14): 0-0022 gpio0:14 function fusb30x group switch-gpio
+pin 15 (gpio0-15): 0-0022 gpio0:15 function fusb30x group fusb0-int
+pin 16 (gpio0-16): (MUX UNCLAIMED) gpio0:16
+pin 17 (gpio0-17): wireless-wlan (GPIO UNCLAIMED) function wireless-wlan group wifi-host-wake-irq
+pin 18 (gpio0-18): fe5a0000.i2c gpio0:18 function tp group tp-gpio
+pin 19 (gpio0-19): fe6e0000.pwm (GPIO UNCLAIMED) function pwm4 group pwm4-pins
+pin 20 (gpio0-20): fe5a0000.i2c gpio0:20 function tp group tp-gpio
+pin 21 (gpio0-21): (MUX UNCLAIMED) gpio0:21
+pin 22 (gpio0-22): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 23 (gpio0-23): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 24 (gpio0-24): fiq-debugger (GPIO UNCLAIMED) function uart2 group uart2m0-xfer
+pin 25 (gpio0-25): fiq-debugger (GPIO UNCLAIMED) function uart2 group uart2m0-xfer
+pin 26 (gpio0-26): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 27 (gpio0-27): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 28 (gpio0-28): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 29 (gpio0-29): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 30 (gpio0-30): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 31 (gpio0-31): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 32 (gpio1-0): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 33 (gpio1-1): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 34 (gpio1-2): rk817-codec (GPIO UNCLAIMED) function i2s1 group i2s1m0-mclk
+pin 35 (gpio1-3): fe410000.i2s (GPIO UNCLAIMED) function i2s1 group i2s1m0-sclktx
+pin 36 (gpio1-4): fe440000.pdm (GPIO UNCLAIMED) function pdm group pdmm0-clk1
+pin 37 (gpio1-5): fe410000.i2s (GPIO UNCLAIMED) function i2s1 group i2s1m0-lrcktx
+pin 38 (gpio1-6): fe440000.pdm (GPIO UNCLAIMED) function pdm group pdmm0-clk
+pin 39 (gpio1-7): fe410000.i2s (GPIO UNCLAIMED) function i2s1 group i2s1m0-sdo0
+pin 40 (gpio1-8): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 41 (gpio1-9): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 42 (gpio1-10): fe440000.pdm (GPIO UNCLAIMED) function pdm group pdmm0-sdi1
+pin 43 (gpio1-11): fe440000.pdm (GPIO UNCLAIMED) function pdm group pdmm0-sdi0
+pin 44 (gpio1-12): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 45 (gpio1-13): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 46 (gpio1-14): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 47 (gpio1-15): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 48 (gpio1-16): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 49 (gpio1-17): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 50 (gpio1-18): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 51 (gpio1-19): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 52 (gpio1-20): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 53 (gpio1-21): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 54 (gpio1-22): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 55 (gpio1-23): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 56 (gpio1-24): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 57 (gpio1-25): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 58 (gpio1-26): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 59 (gpio1-27): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 60 (gpio1-28): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 61 (gpio1-29): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 62 (gpio1-30): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 63 (gpio1-31): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 64 (gpio2-0): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 65 (gpio2-1): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 66 (gpio2-2): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 67 (gpio2-3): fe2c0000.dwmmc (GPIO UNCLAIMED) function sdmmc1 group sdmmc1-bus4
+pin 68 (gpio2-4): fe2c0000.dwmmc (GPIO UNCLAIMED) function sdmmc1 group sdmmc1-bus4
+pin 69 (gpio2-5): fe2c0000.dwmmc (GPIO UNCLAIMED) function sdmmc1 group sdmmc1-bus4
+pin 70 (gpio2-6): fe2c0000.dwmmc (GPIO UNCLAIMED) function sdmmc1 group sdmmc1-bus4
+pin 71 (gpio2-7): fe2c0000.dwmmc (GPIO UNCLAIMED) function sdmmc1 group sdmmc1-cmd
+pin 72 (gpio2-8): fe2c0000.dwmmc (GPIO UNCLAIMED) function sdmmc1 group sdmmc1-clk
+pin 73 (gpio2-9): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 74 (gpio2-10): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 75 (gpio2-11): fe650000.serial (GPIO UNCLAIMED) function uart1 group uart1m0-xfer
+pin 76 (gpio2-12): fe650000.serial (GPIO UNCLAIMED) function uart1 group uart1m0-xfer
+pin 77 (gpio2-13): wireless-bluetooth gpio2:77 function uart1 group uart1m0-rtsn
+pin 78 (gpio2-14): fe650000.serial (GPIO UNCLAIMED) function uart1 group uart1m0-ctsn
+pin 79 (gpio2-15): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 80 (gpio2-16): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 81 (gpio2-17): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 82 (gpio2-18): led_control gpio2:82 function led_control group led-left-gpio
+pin 83 (gpio2-19): led_control gpio2:83 function led_control group led-right-gpio
+pin 84 (gpio2-20): (MUX UNCLAIMED) gpio2:84
+pin 85 (gpio2-21): (MUX UNCLAIMED) gpio2:85
+pin 86 (gpio2-22): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 87 (gpio2-23): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 88 (gpio2-24): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 89 (gpio2-25): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 90 (gpio2-26): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 91 (gpio2-27): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 92 (gpio2-28): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 93 (gpio2-29): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 94 (gpio2-30): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 95 (gpio2-31): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 96 (gpio3-0): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 97 (gpio3-1): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 98 (gpio3-2): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 99 (gpio3-3): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 100 (gpio3-4): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 101 (gpio3-5): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 102 (gpio3-6): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 103 (gpio3-7): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 104 (gpio3-8): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 105 (gpio3-9): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 106 (gpio3-10): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 107 (gpio3-11): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 108 (gpio3-12): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 109 (gpio3-13): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 110 (gpio3-14): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 111 (gpio3-15): fe060000.dsi.0 gpio3:111 function lcd group lcd-enable-gpio
+pin 112 (gpio3-16): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 113 (gpio3-17): fe060000.dsi.0 gpio3:113 function lcd group lcd-rst-gpio
+pin 114 (gpio3-18): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 115 (gpio3-19): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 116 (gpio3-20): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 117 (gpio3-21): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 118 (gpio3-22): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 119 (gpio3-23): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 120 (gpio3-24): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 121 (gpio3-25): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 122 (gpio3-26): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 123 (gpio3-27): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 124 (gpio3-28): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 125 (gpio3-29): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 126 (gpio3-30): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 127 (gpio3-31): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 128 (gpio4-0): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 129 (gpio4-1): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 130 (gpio4-2): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 131 (gpio4-3): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 132 (gpio4-4): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 133 (gpio4-5): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 134 (gpio4-6): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 135 (gpio4-7): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 136 (gpio4-8): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 137 (gpio4-9): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 138 (gpio4-10): (MUX UNCLAIMED) gpio4:138
+pin 139 (gpio4-11): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 140 (gpio4-12): fe5b0000.i2c (GPIO UNCLAIMED) function i2c2 group i2c2m1-xfer
+pin 141 (gpio4-13): fe5b0000.i2c (GPIO UNCLAIMED) function i2c2 group i2c2m1-xfer
+pin 142 (gpio4-14): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 143 (gpio4-15): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 144 (gpio4-16): 2-0030 (GPIO UNCLAIMED) function cif group cif-clk
+pin 145 (gpio4-17): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 146 (gpio4-18): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 147 (gpio4-19): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 148 (gpio4-20): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 149 (gpio4-21): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 150 (gpio4-22): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 151 (gpio4-23): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 152 (gpio4-24): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 153 (gpio4-25): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 154 (gpio4-26): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 155 (gpio4-27): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 156 (gpio4-28): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 157 (gpio4-29): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 158 (gpio4-30): (MUX UNCLAIMED) (GPIO UNCLAIMED)
+pin 159 (gpio4-31): (MUX UNCLAIMED) (GPIO UNCLAIMED)

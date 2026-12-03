@@ -1,0 +1,25 @@
+gpiochip0: GPIOs 0-31, parent: platform/fdd60000.gpio, gpio0:
+ gpio-14  (                    |switch              ) out hi    
+ gpio-15  (                    |int-n               ) in  hi    
+ gpio-16  (                    |rkwifi_wlan_poweren ) out hi    
+ gpio-18  (                    |stx_reset_gpio      ) out lo    
+ gpio-20  (                    |stx_irq_gpio        ) in  lo    
+ gpio-21  (                    |bt_default_reset    ) out hi    
+
+gpiochip1: GPIOs 32-63, parent: platform/fe740000.gpio, gpio1:
+
+gpiochip2: GPIOs 64-95, parent: platform/fe750000.gpio, gpio2:
+ gpio-77  (                    |bt_default_rts      ) out lo    
+ gpio-82  (                    |left_gpio           ) in  hi    
+ gpio-83  (                    |right_gpio          ) in  hi    
+ gpio-84  (                    |sysfs               ) out lo    
+ gpio-85  (                    |sysfs               ) out lo    
+
+gpiochip3: GPIOs 96-127, parent: platform/fe760000.gpio, gpio3:
+ gpio-111 (                    |enable              ) out lo    
+ gpio-113 (                    |reset               ) out lo    
+
+gpiochip4: GPIOs 128-159, parent: platform/fe770000.gpio, gpio4:
+ gpio-138 (                    |pwdn                ) out lo    
+
+gpiochip5: GPIOs 253-255, parent: platform/rk805-pinctrl, rk817-gpio, can sleep:

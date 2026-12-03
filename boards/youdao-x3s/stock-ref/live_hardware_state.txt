@@ -1,0 +1,380 @@
+=== PCBA & CMDLINE ===
+Cherry-3566_V0
+storagemedia=emmc androidboot.storagemedia=emmc androidboot.mode=normal  android_slotsufix=_b androidboot.slot_suffix=_b root=PARTUUID=831b0000-0000-4653-8000-240600006e1e androidboot.serialno=2BB0600001918269 rw rootwait earlycon=uart8250,mmio32,0xfe660000 swiotlb=1 console=ttyFIQ0 snd_aloop.index=7 snd_aloop.use_raw_jiffies=1
+=== PARTITIONS ===
+total 0
+drwxr-xr-x 2 root root 320 Dec  3  2026 .
+drwxr-xr-x 3 root root 580 Dec  3  2026 ..
+lrwxrwxrwx 1 root root  15 Dec  3  2026 boot_a -> ../../mmcblk1p6
+lrwxrwxrwx 1 root root  15 Dec  3  2026 boot_b -> ../../mmcblk1p7
+lrwxrwxrwx 1 root root  15 Dec  3 15:36 misc -> ../../mmcblk1p5
+lrwxrwxrwx 1 root root  15 Dec  3  2026 recovery -> ../../mmcblk1p8
+lrwxrwxrwx 1 root root  16 Dec  3  2026 swap -> ../../mmcblk1p13
+lrwxrwxrwx 1 root root  15 Dec  3  2026 system_a -> ../../mmcblk1p9
+lrwxrwxrwx 1 root root  16 Dec  3  2026 system_b -> ../../mmcblk1p10
+lrwxrwxrwx 1 root root  15 Dec  3  2026 trust_a -> ../../mmcblk1p3
+lrwxrwxrwx 1 root root  15 Dec  3  2026 trust_b -> ../../mmcblk1p4
+lrwxrwxrwx 1 root root  15 Dec  3  2026 uboot_a -> ../../mmcblk1p1
+lrwxrwxrwx 1 root root  15 Dec  3  2026 uboot_b -> ../../mmcblk1p2
+lrwxrwxrwx 1 root root  16 Dec  3  2026 uresource -> ../../mmcblk1p11
+lrwxrwxrwx 1 root root  16 Dec  3  2026 userdata -> ../../mmcblk1p12
+lrwxrwxrwx 1 root root  16 Dec  3  2026 userdisk -> ../../mmcblk1p14
+major minor  #blocks  name
+
+ 179        0   15155200 mmcblk1
+ 179        1       4096 mmcblk1p1
+ 179        2       4096 mmcblk1p2
+ 179        3       4096 mmcblk1p3
+ 179        4       4096 mmcblk1p4
+ 179        5       4096 mmcblk1p5
+ 179        6      16384 mmcblk1p6
+ 179        7      16384 mmcblk1p7
+ 179        8      65536 mmcblk1p8
+ 179        9    1310720 mmcblk1p9
+ 179       10    1310720 mmcblk1p10
+ 179       11    4194304 mmcblk1p11
+ 179       12     262144 mmcblk1p12
+ 179       13    1048576 mmcblk1p13
+ 179       14    6901743 mmcblk1p14
+=== IOMEM ===
+00110000-0013ffff : persistent_ram
+00140000-001bffff : persistent_ram
+001c0000-001fffff : persistent_ram
+00a00000-3fffffff : System RAM
+  00a80000-013fffff : Kernel code
+  01400000-0148ffff : reserved
+  01490000-0177efff : Kernel data
+  0a100000-0a11bfff : reserved
+  3dc00000-3ddfffff : reserved
+  3de80000-3df0dfff : reserved
+  3df6b000-3edfffff : reserved
+  3ee16000-3ef69fff : reserved
+  3ef6c000-3ef6cfff : reserved
+  3ef6d000-3ef6ffff : reserved
+  3ef70000-3effffff : reserved
+  3f000000-3fffffff : reserved
+fcc0c100-fcffffff : dwc3@fcc00000
+fdcc0000-fdccafff : fdcc0000.sram
+fdd40000-fdd40fff : i2c@fdd40000
+fdd60000-fdd600ff : gpio@fdd60000
+fde00000-fde000ff : pvtm@fde00000
+fde4b000-fde4b03f : iommu@fde4b000
+fde60000-fde63fff : fde60000.gpu
+fde80000-fde800ff : pvtm@fde80000
+fde90000-fde900ff : pvtm@fde90000
+fdeb0000-fdeb0fff : rk_rga@fdeb0000
+fdf80800-fdf8083f : iommu@fdf80800
+fdf80840-fdf8087f : iommu@fdf80800
+fdff1a00-fdff1aff : iommu@fdff1a00
+fe040000-fe042fff : regs
+fe043e00-fe043eff : iommu@fe043e00
+fe043f00-fe043fff : iommu@fe043e00
+fe044000-fe044fff : gamma_lut
+fe060000-fe06ffff : dsi@fe060000
+fe230000-fe2303ff : dfi@fe230000
+fe2c0000-fe2c3fff : dwmmc@fe2c0000
+fe310000-fe31ffff : sdhci@fe310000
+fe388000-fe389fff : rng@fe388000
+fe38c000-fe38ffff : otp@fe38c000
+fe410000-fe410fff : i2s@fe410000
+fe440000-fe440fff : pdm@fe440000
+fe530000-fe533fff : dmac@fe530000
+  fe530000-fe533fff : dmac@fe530000
+fe550000-fe553fff : dmac@fe550000
+  fe550000-fe553fff : dmac@fe550000
+fe5a0000-fe5a0fff : i2c@fe5a0000
+fe5b0000-fe5b0fff : i2c@fe5b0000
+fe600000-fe6000ff : watchdog@fe600000
+fe650000-fe65001f : serial
+fe710000-fe7100ff : tsadc@fe710000
+fe720000-fe7200ff : saradc@fe720000
+fe740000-fe7400ff : gpio@fe740000
+fe750000-fe7500ff : gpio@fe750000
+fe760000-fe7600ff : gpio@fe760000
+fe770000-fe7700ff : gpio@fe770000
+fe850000-fe85ffff : mipi-dphy@fe850000
+fe870000-fe870fff : csi2-dphy-hw@fe870000
+fe8a0000-fe8affff : usb2-phy@fe8a0000
+=== INTERRUPTS ===
+           CPU0       CPU1       CPU2       CPU3       
+  5:     933874    1368298    1282113     937966     GICv3  26 Level     arch_timer
+  6:    1116163    1351691    1596179     917868     GICv3 141 Level     rk_timer
+  7:          0          0          0          0     GICv3 260 Level     arm-pmu
+  8:          0          0          0          0     GICv3 261 Level     arm-pmu
+  9:          0          0          0          0     GICv3 262 Level     arm-pmu
+ 10:          0          0          0          0     GICv3 263 Level     arm-pmu
+ 11:     709321          0          0          0     GICv3  78 Level     fdd40000.i2c
+ 12:          6          0          0          0     GICv3 183 Level     fde4b000.iommu, fde40000.npu
+ 13:      12792          0          0          0     GICv3  71 Level     fde60000.gpu
+ 14:          3          0          0          0     GICv3  73 Level     fde60000.gpu
+ 15:       5207          0          0          0     GICv3  72 Level     fde60000.gpu
+ 16:         64          0          0          0     GICv3 122 Level     rga
+ 17:          0          0          0          0     GICv3 123 Level     fdf80200.rkvdec
+ 18:          0          0          0          0     GICv3 124 Level     fdf80800.iommu
+ 19:          0          0          0          0     GICv3  89 Level     rkisp_hw
+ 20:        209          0          0          0     GICv3  90 Level     rkisp_hw
+ 21:        296          0          0          0     GICv3  92 Level     rkisp_hw
+ 22:          0          0          0          0     GICv3  91 Level     fdff1a00.iommu
+ 23:      10842          0          0          0     GICv3 180 Level     fe043e00.iommu, fe040000.vop
+ 24:          1          0          0          0     GICv3 100 Level     fe060000.dsi
+ 25:          2          0          0          0     GICv3  42 Level     dmc
+ 26:    6100208          0          0          0     GICv3 131 Level     dw-mci
+ 27:      89140          0          0          0     GICv3  51 Level     mmc1
+ 29:          0          0          0          0     GICv3  46 Level     fe530000.dmac
+ 30:          0          0          0          0     GICv3  45 Level     fe530000.dmac
+ 31:       1773          0          0          0     GICv3  48 Level     fe550000.dmac
+ 32:          0          0          0          0     GICv3  47 Level     fe550000.dmac
+ 33:      10555          0          0          0     GICv3  79 Level     fe5a0000.i2c
+ 34:        402          0          0          0     GICv3  80 Level     fe5b0000.i2c
+ 36:       2915          0          0          0     GICv3 149 Level     ttyS1
+ 37:          0          0          0          0     GICv3 147 Level     rockchip_thermal
+ 38:     206648          0          0          0     GICv3 125 Level     fe720000.saradc
+ 39:          7          0          0          0     GICv3 167 Level     rockchip_usb2phy
+ 46:          0          0          0          0     GICv3 150 Level     debug
+ 47:      99452          0          0          0     GICv3 201 Level     dwc3
+ 48:         18          0          0          0     gpio0  15 Level     fusb302
+ 49:         19          0          0          0     gpio0   3 Level     rk817
+ 50:          2          2          0          0     rk817   0 Edge      rk805_pwrkey_fall
+ 51:          2          2          0          0     rk817   1 Edge      rk805_pwrkey_rise
+ 55:          0          0          0          0     rk817   5 Edge      RTC alarm
+ 58:          4          2          0          0     rk817   8 Edge      rk817_plug_in
+ 59:          4          1          0          0     rk817   9 Edge      rk817_plug_out
+ 74:          2          0          0          0     gpio2  18 Level     left_input
+ 75:          2          0          0          0     gpio2  19 Level     right_input
+ 76:        645          0          0          0     gpio0  20 Edge      cf1216
+IPI0:    216155    1235157    1080950    1049213       Rescheduling interrupts
+IPI1:        42         36         39         39       Function call interrupts
+IPI2:         0          0          0          0       CPU stop interrupts
+IPI3:         0          0          0          0       CPU stop (for crash dump) interrupts
+IPI4:     11847      10955      20366      21926       Timer broadcast interrupts
+IPI5:       144        126        116         96       IRQ work interrupts
+IPI6:         0          0          0          0       CPU wake-up interrupts
+Err:          0
+=== INPUT DEVICES ===
+I: Bus=0000 Vendor=0000 Product=0000 Version=0000
+N: Name="Typec_Headphone"
+P: Phys=fusb302/typec
+S: Sysfs=/devices/platform/fdd40000.i2c/i2c-0/0-0022/input/input0
+U: Uniq=
+H: Handlers=event0 
+B: PROP=0
+B: EV=21
+B: SW=4
+
+I: Bus=0019 Vendor=0000 Product=0000 Version=0000
+N: Name="rk8xx_pwrkey"
+P: Phys=rk8xx_pwrkey/input0
+S: Sysfs=/devices/platform/fdd40000.i2c/i2c-0/0-0020/rk805-pwrkey/input/input1
+U: Uniq=
+H: Handlers=kbd event1 dmcfreq 
+B: PROP=0
+B: EV=3
+B: KEY=10000000000000 0
+
+I: Bus=0019 Vendor=0001 Product=0001 Version=0100
+N: Name="adc-keys"
+P: Phys=adc-keys/input0
+S: Sysfs=/devices/platform/adc-keys/input/input2
+U: Uniq=
+H: Handlers=kbd event2 dmcfreq 
+B: PROP=0
+B: EV=3
+B: KEY=8000000000000 0
+
+I: Bus=0000 Vendor=0001 Product=0001 Version=0100
+N: Name="led_control"
+P: Phys=
+S: Sysfs=/devices/platform/led_control/input/input3
+U: Uniq=
+H: Handlers=event3 
+B: PROP=0
+B: EV=3
+B: KEY=40 0 0
+
+I: Bus=0019 Vendor=0001 Product=0001 Version=0100
+N: Name="fake-keys"
+P: Phys=fake-keys/input0
+S: Sysfs=/devices/virtual/input/input4
+U: Uniq=
+H: Handlers=kbd event4 dmcfreq 
+B: PROP=0
+B: EV=3
+B: KEY=180 1000000 0 0
+
+I: Bus=0018 Vendor=0000 Product=0000 Version=0000
+N: Name="SITRONIX"
+P: Phys=
+S: Sysfs=/devices/platform/fe5a0000.i2c/i2c-1/1-0055/input/input5
+U: Uniq=
+H: Handlers=kbd event5 dmcfreq 
+B: PROP=2
+B: EV=b
+B: KEY=400 0 0 100040000800 0 0
+B: ABS=260800000000000
+
+=== I2C DRIVERS & DEVICES ===
+/sys/bus/i2c/devices/0-0020 -> name=rk817 modalias=of:NpmicT<NULL>Crockchip,rk817 driver=../../../../../bus/i2c/drivers/rk808
+/sys/bus/i2c/devices/0-0022 -> name=fusb302 modalias=of:Nfusb30xT<NULL>Cfairchild,fusb302 driver=../../../../../bus/i2c/drivers/fusb302
+/sys/bus/i2c/devices/1-0048 -> name=chipone-ts modalias=of:Nchipone_tsT<NULL>Cchipone-ts driver=
+/sys/bus/i2c/devices/1-0055 -> name=cf1216 modalias=of:NsitronixT<NULL>Csitronix,cf1216 driver=../../../../../bus/i2c/drivers/sitronix
+/sys/bus/i2c/devices/2-0030 -> name=sc031gs modalias=of:Nsc031gsT<NULL>Csmartsens,sc031gs driver=../../../../../bus/i2c/drivers/sc031gs
+/sys/bus/i2c/devices/2-0031 -> name=sc035hgs modalias=of:Nsc035hgsT<NULL>Csmartsens,sc035hgs driver=
+/sys/bus/i2c/devices/2-0060 -> name=ov7251 modalias=of:Nov7251T<NULL>Covti,ov7251 driver=
+/sys/bus/i2c/devices/i2c-0 -> name=rk3x-i2c modalias= driver=
+/sys/bus/i2c/devices/i2c-1 -> name=rk3x-i2c modalias= driver=
+/sys/bus/i2c/devices/i2c-2 -> name=rk3x-i2c modalias= driver=
+=== DRM STATE ===
+plane[51]: Esmart0-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=0
+	normalized-zpos=0
+	color-encoding=ITU-R BT.601 YCbCr
+	color-range=YCbCr limited range
+plane[66]: Smart0-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=0
+	normalized-zpos=0
+	color-encoding=ITU-R BT.601 YCbCr
+	color-range=YCbCr limited range
+plane[81]: Esmart1-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=0
+	normalized-zpos=0
+	color-encoding=ITU-R BT.601 YCbCr
+	color-range=YCbCr limited range
+plane[96]: Cluster0-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=0
+	normalized-zpos=0
+	color-encoding=ITU-R BT.601 YCbCr
+	color-range=YCbCr limited range
+plane[110]: Cluster0-win1
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=0
+	normalized-zpos=0
+	color-encoding=ITU-R BT.601 YCbCr
+	color-range=YCbCr limited range
+plane[124]: Cluster1-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=0
+	normalized-zpos=0
+	color-encoding=ITU-R BT.601 YCbCr
+	color-range=YCbCr limited range
+plane[138]: Cluster1-win1
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=0
+	normalized-zpos=0
+	color-encoding=ITU-R BT.601 YCbCr
+	color-range=YCbCr limited range
+plane[152]: Smart1-win0
+	crtc=(null)
+	fb=0
+	crtc-pos=0x0+0+0
+	src-pos=0.000000x0.000000+0.000000+0.000000
+	rotation=0
+	normalized-zpos=0
+	color-encoding=ITU-R BT.601 YCbCr
+	color-range=YCbCr limited range
+crtc[65]: video_port0
+	enable=0
+	active=0
+	planes_changed=1
+	mode_changed=1
+	active_changed=1
+	connectors_changed=1
+	color_mgmt_changed=0
+	plane_mask=0
+	connector_mask=0
+	encoder_mask=0
+	mode: 0:"" 0 0 0 0 0 0 0 0 0 0 0x0 0x0
+crtc[80]: video_port1
+	enable=0
+	active=0
+	planes_changed=0
+	mode_changed=0
+	active_changed=0
+	connectors_changed=0
+	color_mgmt_changed=0
+	plane_mask=0
+	connector_mask=0
+	encoder_mask=0
+	mode: 0:"" 0 0 0 0 0 0 0 0 0 0 0x0 0x0
+crtc[95]: video_port2
+	enable=0
+	active=0
+	planes_changed=0
+	mode_changed=0
+	active_changed=0
+	connectors_changed=0
+	color_mgmt_changed=0
+	plane_mask=0
+	connector_mask=0
+	encoder_mask=0
+	mode: 0:"" 0 0 0 0 0 0 0 0 0 0 0x0 0x0
+connector[171]: Writeback-1
+	crtc=(null)
+connector[173]: DSI-1
+	crtc=(null)
+=== ALSA ===
+ 0 [rockchiprk817co]: rockchip_rk817- - rockchip,rk817-codec
+                      rockchip,rk817-codec
+ 7 [Loopback       ]: Loopback - Loopback
+                      Loopback 1
+numid=5,iface=MIXER,name='MasterAHP Volume'
+  ; type=INTEGER,access=rw---RW-,values=2,min=0,max=99,step=0
+  : values=99,99
+  | dBscale-min=-50.00dB,step=0.50dB,mute=0
+numid=6,iface=MIXER,name='MasterP Volume'
+  ; type=INTEGER,access=rw---RW-,values=2,min=0,max=99,step=0
+  : values=99,99
+  | dBscale-min=-50.00dB,step=0.50dB,mute=0
+numid=3,iface=MIXER,name='Master Playback Volume'
+  ; type=INTEGER,access=rw---RW-,values=2,min=0,max=255,step=0
+  : values=0,0
+  | dBscale-min=-40.54dB,step=0.15dB,mute=0
+numid=2,iface=MIXER,name='Capture MIC Path'
+  ; type=ENUMERATED,access=rw------,values=1,items=4
+  ; Item #0 'MIC OFF'
+  ; Item #1 'Main Mic'
+  ; Item #2 'Hands Free Mic'
+  ; Item #3 'BT Sco Mic'
+  : values=0
+numid=1,iface=MIXER,name='Playback Path'
+  ; type=ENUMERATED,access=rw------,values=1,items=11
+  ; Item #0 'OFF'
+  ; Item #1 'RCV'
+  ; Item #2 'SPK'
+  ; Item #3 'HP'
+  ; Item #4 'HP_NO_MIC'
+  ; Item #5 'BT'
+  ; Item #6 'SPK_HP'
+  ; Item #7 'RING_SPK'
+  ; Item #8 'RING_HP'
+  ; Item #9 'RING_HP_NO_MIC'
+  ; Item #10 'RING_SPK_HP'
+  : values=0
+numid=4,iface=MIXER,name='Digital Capture Volume'
+  ; type=INTEGER,access=rw---RW-,values=2,min=0,max=120,step=0
+  : values=72,72
+  | dBscale-min=-30.00dB,step=0.41dB,mute=0

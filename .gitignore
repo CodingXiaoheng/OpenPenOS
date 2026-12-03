@@ -1,0 +1,15 @@
+# Hardware partition dumps & device-specific backups (NEVER commit!)
+/backup/
+
+# External large source trees fetched via scripts/bootstrap.sh
+/sources/
+
+# Build & staging outputs
+/build/
+/out/
+/.build_cache/
+
+# Editor / OS temporaries
+*.swp
+*~
+.DS_Store

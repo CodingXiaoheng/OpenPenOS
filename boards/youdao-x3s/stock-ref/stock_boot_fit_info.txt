@@ -1,0 +1,41 @@
+FIT description: U-Boot FIT source file for arm
+Created:         Mon May  9 15:46:38 2022
+ Image 0 (fdt)
+  Description:  unavailable
+  Created:      Mon May  9 15:46:38 2022
+  Type:         Flat Device Tree
+  Compression:  uncompressed
+  Data Size:    112581 Bytes = 109.94 KiB = 0.11 MiB
+  Architecture: AArch64
+  Load Address: 0xffffff00
+  Hash algo:    sha256
+  Hash value:   a54a0bd04f777bde40b7ff973d6c873a89c49fd3e14751f3f7fe8ed9d3bf5dfd
+ Image 1 (kernel)
+  Description:  unavailable
+  Created:      Mon May  9 15:46:38 2022
+  Type:         Kernel Image
+  Compression:  uncompressed
+  Data Size:    11726856 Bytes = 11452.01 KiB = 11.18 MiB
+  Architecture: AArch64
+  OS:           Linux
+  Load Address: 0xffffff01
+  Entry Point:  0xffffff01
+  Hash algo:    sha256
+  Hash value:   eca866bf05ca8207224243ea3a980f0a6280bcaf31a397933eacfeadad29e4e4
+ Image 2 (resource)
+  Description:  unavailable
+  Created:      Mon May  9 15:46:38 2022
+  Type:         Multi-File Image
+  Compression:  uncompressed
+  Data Size:    720896 Bytes = 704.00 KiB = 0.69 MiB
+  Hash algo:    sha256
+  Hash value:   0524963a6738ec8bc8391a8f9e8cdc8e3ea0005bc42c39163c7a96d43f5eeb1c
+ Default Configuration: 'conf'
+ Configuration 0 (conf)
+  Description:  unavailable
+  Kernel:       kernel
+  FDT:          fdt
+  Sign algo:    sha256,rsa2048:dev
+  Sign padding: pss
+  Sign value:   unavailable
+  Timestamp:    unavailable

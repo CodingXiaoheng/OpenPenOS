@@ -1,0 +1,60 @@
+ regulator                                          use open bypass voltage current     min     max
+---------------------------------------------------------------------------------------------------
+ regulator-dummy                                      0    4      0     0mV     0mA     0mV     0mV 
+    fe060000.dsi.0-vsn                                                                  0mV     0mV
+    fe060000.dsi.0-vsp                                                                  0mV     0mV
+    backlight-power                                                                     0mV     0mV
+    deviceless                                                                          0mV     0mV
+ vcc3v8_sys                                           0   15      0  3800mV     0mA  3800mV  3800mV 
+    deviceless                                                                          0mV     0mV
+    vdda_0v9                                          0    1      0   900mV     0mA   900mV   900mV 
+       deviceless                                                                       0mV     0mV
+    vdd_buck2                                         0    6      0   925mV     0mA   900mV  1350mV 
+       fde40000.npu-rknpu                                                             900mV  1350mV
+       cpu0-cpu                                                                       925mV  1150mV
+       fde60000.gpu-mali                                                              900mV  1350mV
+       dmc-center                                                                     900mV  1350mV
+       bus-npu-bus                                                                      0mV     0mV
+       deviceless                                                                       0mV     0mV
+    vcc_ddr                                           0    1      0   500mV     0mA     0mV     0mV 
+       deviceless                                                                       0mV     0mV
+    vcc_3v3                                           0    3      0  3000mV     0mA  3000mV  3300mV 
+       fdc20000.syscon:io-domains-vccio4                                                0mV     0mV
+       fdc20000.syscon:io-domains-vccio3                                                0mV     0mV
+       deviceless                                                                       0mV     0mV
+    vcca1v8_pmu                                       0    1      0  1800mV     0mA  1800mV  1800mV 
+       deviceless                                                                       0mV     0mV
+    vdd1v5_dvp                                       12    2      0  1500mV     0mA  1500mV  1500mV 
+       2-0030-dvdd                                                                      0mV     0mV
+       deviceless                                                                       0mV     0mV
+    vdda0v9_pmu                                       0    1      0   900mV     0mA   900mV   900mV 
+       deviceless                                                                       0mV     0mV
+    vccio_acodec                                      0    2      0  3000mV     0mA  3000mV  3300mV 
+       fdc20000.syscon:io-domains-vccio1                                                0mV     0mV
+       deviceless                                                                       0mV     0mV
+    vcc_lcd                                           0    3      0  3300mV     0mA  3300mV  3300mV 
+       1-0055-power                                                                     0mV     0mV
+       fe060000.dsi.0-power                                                             0mV     0mV
+       deviceless                                                                       0mV     0mV
+    vcc3v3_pmu                                        0    3      0  3000mV     0mA  3000mV  3300mV 
+       fdc20000.syscon:io-domains-pmuio2                                                0mV     0mV
+       fdc20000.syscon:io-domains-pmuio1                                                0mV     0mV
+       deviceless                                                                       0mV     0mV
+    vcc_1v8                                           0    3      0  1800mV     0mA  1800mV  1800mV 
+       fe720000.saradc-vref                                                             0mV     0mV
+       fdc20000.syscon:io-domains-vccio5                                                0mV     0mV
+       deviceless                                                                       0mV     0mV
+    vcc1v8_dvp                                       12    3      0  1800mV     0mA  1800mV  1800mV 
+       2-0030-dovdd                                                                     0mV     0mV
+       fdc20000.syscon:io-domains-vccio6                                                0mV     0mV
+       deviceless                                                                       0mV     0mV
+    vcc2v8_dvp                                       12    2      0  2800mV     0mA  2800mV  2800mV 
+       2-0030-avdd                                                                      0mV     0mV
+       deviceless                                                                       0mV     0mV
+    boost                                             0    2      0  5000mV     0mA  5000mV  5000mV 
+       deviceless                                                                       0mV     0mV
+       otg_switch                                     0    2      0  5000mV     0mA     0mV     0mV 
+          rk817-charger-otg_switch                                                      0mV     0mV
+          deviceless                                                                    0mV     0mV
+ vdd_0v9_buck                                         0    1      0  1000mV     0mA  1000mV  1000mV 
+    deviceless                                                                          0mV     0mV
