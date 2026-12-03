@@ -47,9 +47,13 @@ EOF
 
 echo "[usb-ramboot] Checking if device is in ADB OS to pre-enter Rockusb Loader cleanly..."
 if timeout 3 adb devices 2>/dev/null | grep -qE '[[:space:]]device$'; then
-    timeout 2 adb shell "sync" >/dev/null 2>&1 || true
-    timeout 5 adb reboot loader >/dev/null 2>&1 || true
-    for _ in $(seq 1 10); do
+    if timeout 2 adb shell 'uname -r' 2>/dev/null | tr -d '\r' | grep -q '^6\.1'; then
+        timeout 2 adb shell 'sync' >/dev/null 2>&1 || true
+        timeout 4 adb shell 'systemctl --reboot-argument=loader reboot' >/dev/null 2>&1 || true
+    else
+        timeout 5 adb reboot loader >/dev/null 2>&1 || true
+    fi
+    for _ in $(seq 1 12); do
         lsusb 2>/dev/null | grep -qi "2207:350a" && break
         sleep 0.5
     done

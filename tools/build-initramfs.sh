@@ -20,12 +20,26 @@ mkdir -p "${OUT_DIR}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
 
-mkdir -p "${WORK}"/{bin,sbin,usr/bin,lib,lib64,proc,sys,dev,run,tmp,etc,root,mnt/userdisk,newroot}
+mkdir -p "${WORK}"/{bin,sbin,usr/bin,lib/modules,lib64,proc,sys,dev,run,tmp,etc,root,mnt/userdisk,newroot}
 
 cp -f "${BUSYBOX_BIN}" "${WORK}/bin/busybox"
 chmod 0755 "${WORK}/bin/busybox"
 ln -sf busybox "${WORK}/bin/sh"
 ln -sf busybox "${WORK}/bin/ash"
+
+# Bundle OpenPenBoot graphical dual-boot selector & kexec loader
+if [ ! -x "${ROOT_DIR}/bootmenu/openpenboot" ]; then
+    make -C "${ROOT_DIR}/bootmenu"
+fi
+cp -f "${ROOT_DIR}/bootmenu/openpenboot" "${WORK}/usr/bin/openpenboot"
+chmod 0755 "${WORK}/usr/bin/openpenboot"
+ln -sf openpenboot "${WORK}/usr/bin/openpenos-kexec-stock"
+
+# Bundle Sitronix CF1216 touchscreen module so touch tap works inside OpenPenBoot
+TS_KO="$(find "${OUT_DIR}/modules" -name "sitronix_cf1216.ko" 2>/dev/null | head -n 1 || true)"
+if [ -n "${TS_KO}" ] && [ -f "${TS_KO}" ]; then
+    cp -f "${TS_KO}" "${WORK}/lib/modules/sitronix_cf1216.ko"
+fi
 
 # Include unauthenticated root adbd + minimal glibc runtime as initramfs rescue fallback
 cp -f "${ADBD_BIN}" "${WORK}/usr/bin/adbd"
@@ -140,6 +154,30 @@ sync
 if grep -q "openpenos.rescue=1" /proc/cmdline; then
     log_msg "openpenos.rescue=1 requested; staying in initramfs"
     start_fallback_adb
+fi
+
+# Load touchscreen driver for interactive touch support inside OpenPenBoot
+if [ -f /lib/modules/sitronix_cf1216.ko ]; then
+    insmod /lib/modules/sitronix_cf1216.ko 2>/dev/null || true
+fi
+
+# Launch OpenPenBoot dual-boot graphical selector unless explicitly skipped
+if ! grep -q "openpenos.skip_menu=1" /proc/cmdline && [ -x /usr/bin/openpenboot ]; then
+    set +e
+    /usr/bin/openpenboot --timeout 5
+    BOOT_CHOICE="$?"
+    set -e
+    if [ "${BOOT_CHOICE}" -eq 20 ]; then
+        log_msg "User selected Stock Youdao OS; executing kexec handoff..."
+        if [ -n "${WDT_PID}" ]; then
+            kill "${WDT_PID}" 2>/dev/null || true
+            wait "${WDT_PID}" 2>/dev/null || true
+            [ -n "${WDT_DEV}" ] && printf 'V' > "${WDT_DEV}" 2>/dev/null || true
+        fi
+        /usr/bin/openpenboot --kexec-stock
+        log_msg "ERROR: kexec to stock OS failed; falling back to rescue ADB!"
+        start_fallback_adb
+    fi
 fi
 
 if [ ! -x /mnt/userdisk/.openpenos_root/usr/lib/systemd/systemd ] && [ ! -L /mnt/userdisk/.openpenos_root/sbin/init ]; then

@@ -203,8 +203,12 @@ EOF
 # Enable openpenos-usb-gadget & hardware init, and mask unneeded desktop/cloud timers
 mkdir -p "${STAGE_DIR}/etc/modules-load.d" "${STAGE_DIR}/etc/systemd/system/multi-user.target.wants"
 cat > "${STAGE_DIR}/etc/modules-load.d/openpenos.conf" << 'EOF'
-sc031gs_x3s
 sitronix_cf1216
+sc031gs_x3s
+phy_rockchip_csi2_dphy_hw
+phy_rockchip_csi2_dphy
+video_rkcif
+video_rkisp
 8723ds
 EOF
 
@@ -242,16 +246,7 @@ cat > "${STAGE_DIR}/usr/local/sbin/openpenos-hw-init.sh" << 'EOF'
 #!/bin/sh
 set -eu
 
-# 1. Re-bind csi2-dphy0 + rkisp-vir0 after sc031gs_x3s module loads so 120fps media links attach cleanly
-if [ -d /sys/bus/i2c/drivers/sc031gs_x3s/2-0030 ]; then
-    echo rkisp-vir0 > /sys/bus/platform/drivers/rkisp/unbind 2>/dev/null || true
-    echo csi2-dphy0 > /sys/bus/platform/drivers/rockchip-csi2-dphy/unbind 2>/dev/null || true
-    sleep 0.1
-    echo csi2-dphy0 > /sys/bus/platform/drivers/rockchip-csi2-dphy/bind 2>/dev/null || true
-    echo rkisp-vir0 > /sys/bus/platform/drivers/rkisp/bind 2>/dev/null || true
-fi
-
-# 2. Configure RK817 Speaker + Dual PDM Mic routing
+# 1. Configure RK817 Speaker + Dual PDM Mic routing
 amixer -c 0 sset 'Playback Path' 'SPK' >/dev/null 2>&1 || true
 amixer -c 0 sset 'DAC' 215 >/dev/null 2>&1 || true
 amixer -c 0 sset 'Capture MIC Path' 'Main Mic' >/dev/null 2>&1 || true

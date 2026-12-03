@@ -202,6 +202,11 @@
 	};
 };
 
+/* Disable unused PCIe GICv3 ITS so write-once GICR_CTLR_ENABLE_LPIS never conflicts across kexec */
+&its {
+	status = "disabled";
+};
+
 /* Match exact stock 4.19 ramoops offsets so crash logs persist across stock <-> 6.1 reboots */
 &ramoops {
 	reg = <0x0 0x00110000 0x0 0x000f0000>;

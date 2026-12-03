@@ -19,6 +19,10 @@
 Module.symvers
 modules.order
 
+# Compiled userspace binaries
+/bootmenu/openpenboot
+/bootmenu/openpenos-kexec-stock
+
 # Editor / OS temporaries
 *.swp
 *~

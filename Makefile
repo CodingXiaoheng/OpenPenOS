@@ -1,9 +1,9 @@
 BOARD ?= youdao-x3s
 JOBS  ?= $(shell nproc)
 
-.PHONY: all bootstrap kernel dtb ramboot rootfs clean
+.PHONY: all bootstrap kernel dtb bootmenu ramboot boot_b rootfs clean
 
-all: kernel ramboot
+all: kernel bootmenu ramboot boot_b
 
 bootstrap:
 	./scripts/bootstrap.sh
@@ -15,9 +15,15 @@ dtb:
 	@make -C sources/kernel O=$(CURDIR)/build/kernel-$(BOARD) ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j$(JOBS) rockchip/rk3566-$(BOARD).dtb
 	@cp -f build/kernel-$(BOARD)/arch/arm64/boot/dts/rockchip/rk3566-$(BOARD).dtb out/$(BOARD)/rk3566-$(BOARD).dtb
 
-ramboot:
+bootmenu:
+	$(MAKE) -C bootmenu
+
+ramboot: bootmenu
 	BOARD=$(BOARD) ./tools/build-initramfs.sh
 	BOARD=$(BOARD) ./tools/pack-ramboot.sh
+
+boot_b: ramboot
+	BOARD=$(BOARD) ./tools/pack-boot-b.sh
 
 rootfs:
 	./rootfs/build-debian-rootfs.sh
