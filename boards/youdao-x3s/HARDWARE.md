@@ -63,5 +63,29 @@ Verified from live running stock firmware (`Linux 4.19.161`) and decompiled `boo
   - `0x55`: `sitronix,cf1216` (Active Touchscreen on `Cherry-3566_V0`)
   - `0x48`: `chipone-ts` (Unpopulated alternate touch footprint)
 - **`i2c2` (`fe5b0000`)**:
-  - `0x30`: `smartsens,sc031gs` (Active 640x480 @ 120fps Global-Shutter Monochrome Scan Sensor, `Y10_1X10` -> `csi2-dphy0`)
+  - `0x30`: `smartsens,sc031gs` (Active 640x480 @ 120fps Global-Shutter Monochrome Scan Sensor, `Y10_1X10` -> `csi2-dphy0` -> `rkisp_vir0`)
   - `0x31` / `0x60`: `sc035hgs` / `ov7251` (Unpopulated alternate sensor footprints)
+
+## 5. Verified Subsystem Parameters (Linux 6.1.172 Bring-Up)
+
+- **Display (`ST7701S` MIPI-DSI0 2-lane)**:
+  - Full controller mode: `480×800` @ `60.66 Hz` (`clock-frequency = 29700000`, `bpc = 8`, `RGB888`).
+  - **Visible Physical Window**: `254×800` centered horizontally at **`x_offset = 113`** (`x = 113..366`, rotated 270° in landscape pen grip).
+  - **VOP2 Power Domain Note**: `vop` core logic runs on fixed 1.0V `vdd_0v9_buck` (`vdd_logic`), NOT `vdd_buck2`. Do not attach `vop-supply = <&vdd_buck2>` or VOP OPP initialization will clamp `vdd_buck2` to `<= 1.0V` and block CPU/NPU boost frequencies.
+- **Touchscreen (`Sitronix CF1216`, `1-0055`, `drivers/touchscreen/sitronix_cf1216.c`)**:
+  - Chip ID: `0c:05:0e`, Firmware: `0x1c` (`5.68.1.56`), Native sensor resolution: `254×800`, `max_touches = 2`.
+  - Hardware Reset (`GPIO0_C2`): Active-low physical pulse (`1 -> 10ms -> 0 -> 10ms -> 1 -> 150ms`), powered by `vcc_lcd` (`3.3V`).
+  - I2C Timing: 1-byte register write followed by `>= 50 us` MCU turnaround delay before data read.
+  - Touch Report (`0x11`): Byte 0 = key mask; 4-byte finger slots at `0x12 + 4*i` (`valid = p[0] & 0x80`, `raw_x = p[1] | ((p[0] & 0x70) << 4)`, `x = raw_x + 113`, `y = p[2] | ((p[0] & 0x0f) << 8)`), `IRQF_TRIGGER_FALLING | IRQF_ONESHOT`.
+- **Audio (`RK817` Codec, `simple-audio-card`)**:
+  - Speaker Playback: `hw:0,0` (`fe410000.i2s-rk817-hifi`, `48000 Hz` S16_LE stereo), enabled via `amixer -c 0 sset 'Playback Path' 'SPK'`.
+  - Dual Microphone Capture: **`hw:0,1`** (`fe440000.pdm-rk817-voice`, `16000 Hz` S16_LE stereo via `pdmdata-out-enable`), enabled via `amixer -c 0 sset 'Capture MIC Path' 'Main Mic'`.
+- **Type-C USB / Analog Audio Mux**:
+  - `GPIO0_B6` (`gpio-14`): `1` routes Type-C D+/D- to RK3566 USB2 PHY (`u2phy0_otg`); `0` routes to RK817 analog headphone output. Held HIGH via `typec-usb-mux-hog`.
+- **Wireless (`Realtek RTL8723DS`)**:
+  - Wi-Fi: SDIO `mmc0` (`024C:D723`, `8723ds.ko` from `lwfinger/rtl8723ds` with embedded firmware).
+  - Bluetooth: UART1 `/dev/ttyS1` (`rtk_h5` 3-wire H5 @ 115200 -> high-speed, firmware `/lib/firmware/rtlbt/rtl8723d_fw` + `rtl8723d_config`, `rfkill` unblocked).
+- **Scan Camera (`SmartSens SC031GS`, `2-0030`, `drivers/camera/sc031gs_x3s.c`)**:
+  - Mode: `640×480` @ **`120.0 fps`** 1-lane MIPI-CSI2 `Y10_1X10` (`hts = 0x036e`, `vts = 0x02ab`, `exp_def = 0x0052`), optical prism flip `{0x3220, 0x10}`, post-stream OTP load `{0x4418, 0x08}`, `{0x4419, 0x8e}`.
+  - Per-unit factory crop calibration stored in Rockchip `vendor_storage` key `VENDOR_CUSTOM_ID_0D` (default fallback: `top=80,left=224,width=208,height=320`, `exposure=74,analogue_gain=45`).
+- **RKNPU**: `fde40000.npu` (`rknpu` + `rknpu_mmu`, 0.8 TOPS INT8/FP16).

@@ -46,13 +46,31 @@ cat > "${PROFILE_DIR}/profile.json" << EOF
 EOF
 
 echo "[usb-ramboot] Checking if device is in ADB OS to pre-enter Rockusb Loader cleanly..."
-if adb devices | grep -qE '[0-9A-Za-z]+[[:space:]]+device$'; then
-    adb reboot loader || true
-    sleep 3
+if timeout 3 adb devices 2>/dev/null | grep -qE '[[:space:]]device$'; then
+    timeout 2 adb shell "sync" >/dev/null 2>&1 || true
+    timeout 5 adb reboot loader >/dev/null 2>&1 || true
+    for _ in $(seq 1 10); do
+        lsusb 2>/dev/null | grep -qi "2207:350a" && break
+        sleep 0.5
+    done
 fi
 
 echo "[usb-ramboot] Booting ${ITB_PATH} in pure RAM via Maskrom -> Fastboot..."
-"${RK_RESCUE_BIN}" boot --profiles-dir "${PROFILE_ROOT}" --profile "${BOARD}" || true
+"${RK_RESCUE_BIN}" boot --profiles-dir "${PROFILE_ROOT}" --profile "${BOARD}" &
+RESCUE_PID="$!"
+
+# Return immediately once OpenPenOS 6.1 unauthenticated ADB is online (skipping 60s MTP wait)
+for _ in $(seq 1 90); do
+    if ! kill -0 "${RESCUE_PID}" 2>/dev/null; then
+        break
+    fi
+    if timeout 2 adb shell 'uname -r' 2>/dev/null | tr -d '\r' | grep -q '^6\.1'; then
+        kill "${RESCUE_PID}" 2>/dev/null || true
+        break
+    fi
+    sleep 1
+done
+wait "${RESCUE_PID}" 2>/dev/null || true
 
 echo "[usb-ramboot] Waiting for ADB enumeration..."
 adb wait-for-device

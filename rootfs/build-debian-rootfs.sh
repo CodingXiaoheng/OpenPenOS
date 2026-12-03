@@ -29,7 +29,7 @@ cleanup_mounts() {
 }
 trap cleanup_mounts EXIT
 
-PKGS="systemd,systemd-sysv,udev,dbus,kmod,procps,iproute2,iputils-ping,openssh-server,alsa-utils,i2c-tools,evtest,v4l-utils,libdrm-tests,less,nano,ca-certificates"
+PKGS="systemd,systemd-sysv,udev,dbus,kmod,procps,iproute2,iputils-ping,openssh-server,alsa-utils,i2c-tools,evtest,v4l-utils,libdrm-tests,iw,wpasupplicant,bluez,rfkill,less,nano,ca-certificates"
 
 if [ ! -x "${STAGE_DIR}/bin/bash" ]; then
     rm -rf "${STAGE_DIR}"
@@ -200,10 +200,112 @@ RestartSec=2
 WantedBy=sysinit.target
 EOF
 
-# Enable openpenos-usb-gadget & mask unneeded desktop/cloud timers
+# Enable openpenos-usb-gadget & hardware init, and mask unneeded desktop/cloud timers
+mkdir -p "${STAGE_DIR}/etc/modules-load.d" "${STAGE_DIR}/etc/systemd/system/multi-user.target.wants"
+cat > "${STAGE_DIR}/etc/modules-load.d/openpenos.conf" << 'EOF'
+sc031gs_x3s
+sitronix_cf1216
+8723ds
+EOF
+
+cat > "${STAGE_DIR}/etc/asound.conf" << 'EOF'
+pcm.!default {
+    type asym
+    playback.pcm "plug:spk_dmix"
+    capture.pcm "plug:mic_pdm"
+}
+
+pcm.spk_dmix {
+    type dmix
+    ipc_key 5978293
+    slave {
+        pcm "hw:0,0"
+        channels 2
+        format S16_LE
+        rate 48000
+    }
+}
+
+pcm.mic_pdm {
+    type dsnoop
+    ipc_key 5978294
+    slave {
+        pcm "hw:0,1"
+        channels 2
+        format S16_LE
+        rate 16000
+    }
+}
+EOF
+
+cat > "${STAGE_DIR}/usr/local/sbin/openpenos-hw-init.sh" << 'EOF'
+#!/bin/sh
+set -eu
+
+# 1. Re-bind csi2-dphy0 + rkisp-vir0 after sc031gs_x3s module loads so 120fps media links attach cleanly
+if [ -d /sys/bus/i2c/drivers/sc031gs_x3s/2-0030 ]; then
+    echo rkisp-vir0 > /sys/bus/platform/drivers/rkisp/unbind 2>/dev/null || true
+    echo csi2-dphy0 > /sys/bus/platform/drivers/rockchip-csi2-dphy/unbind 2>/dev/null || true
+    sleep 0.1
+    echo csi2-dphy0 > /sys/bus/platform/drivers/rockchip-csi2-dphy/bind 2>/dev/null || true
+    echo rkisp-vir0 > /sys/bus/platform/drivers/rkisp/bind 2>/dev/null || true
+fi
+
+# 2. Configure RK817 Speaker + Dual PDM Mic routing
+amixer -c 0 sset 'Playback Path' 'SPK' >/dev/null 2>&1 || true
+amixer -c 0 sset 'DAC' 215 >/dev/null 2>&1 || true
+amixer -c 0 sset 'Capture MIC Path' 'Main Mic' >/dev/null 2>&1 || true
+amixer -c 0 sset 'MIC Boost Gain' 2 >/dev/null 2>&1 || true
+amixer -c 0 sset 'ADC PGA Gain' 12 >/dev/null 2>&1 || true
+
+# 2. Seed RTL8723DS BT firmware & rtk_hciattach from read-only stock system_a if missing
+if [ ! -f /lib/firmware/rtlbt/rtl8723d_fw ] && [ -b /dev/mmcblk1p10 ]; then
+    mkdir -p /tmp/.stock_ro /lib/firmware/rtlbt /lib/firmware/rtl_bt /opt/openpenos/bin
+    if mount -o ro /dev/mmcblk1p10 /tmp/.stock_ro 2>/dev/null; then
+        cp -af /tmp/.stock_ro/lib/firmware/rtlbt/* /lib/firmware/rtlbt/ 2>/dev/null || true
+        cp -f /tmp/.stock_ro/lib/firmware/rtlbt/rtl8723d_fw /lib/firmware/rtl_bt/rtl8723ds_fw.bin 2>/dev/null || true
+        cp -f /tmp/.stock_ro/lib/firmware/rtlbt/rtl8723d_config /lib/firmware/rtl_bt/rtl8723ds_config.bin 2>/dev/null || true
+        cp -f /tmp/.stock_ro/usr/bin/rtk_hciattach /opt/openpenos/bin/rtk_hciattach 2>/dev/null || true
+        chmod 0755 /opt/openpenos/bin/rtk_hciattach 2>/dev/null || true
+        umount /tmp/.stock_ro 2>/dev/null || true
+    fi
+fi
+
+# 3. Unblock Bluetooth rfkill and attach RTL8723DS H5 UART if rtk_hciattach is available
+for rfk in /sys/class/rfkill/rfkill*; do
+    [ -e "$rfk/type" ] || continue
+    if [ "$(cat "$rfk/type" 2>/dev/null)" = "bluetooth" ]; then
+        echo 0 > "$rfk/soft" 2>/dev/null || true
+        echo 1 > "$rfk/state" 2>/dev/null || true
+    fi
+done
+
+if [ -x /opt/openpenos/bin/rtk_hciattach ] && ! pgrep -x rtk_hciattach >/dev/null 2>&1; then
+    sleep 1
+    /opt/openpenos/bin/rtk_hciattach -n -s 115200 /dev/ttyS1 rtk_h5 >/dev/null 2>&1 &
+fi
+EOF
+chmod 0755 "${STAGE_DIR}/usr/local/sbin/openpenos-hw-init.sh"
+
+cat > "${STAGE_DIR}/etc/systemd/system/openpenos-hw-init.service" << 'EOF'
+[Unit]
+Description=OpenPenOS Hardware Audio and Wireless Initialization
+After=systemd-modules-load.service sound.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/openpenos-hw-init.sh
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
 mkdir -p "${STAGE_DIR}/etc/systemd/system/sysinit.target.wants"
 ln -sf /etc/systemd/system/openpenos-usb-gadget.service \
     "${STAGE_DIR}/etc/systemd/system/sysinit.target.wants/openpenos-usb-gadget.service"
+ln -sf /etc/systemd/system/openpenos-hw-init.service \
+    "${STAGE_DIR}/etc/systemd/system/multi-user.target.wants/openpenos-hw-init.service"
 
 for unit in apt-daily.timer apt-daily-upgrade.timer e2scrub_all.timer fstrim.timer systemd-networkd-wait-online.service; do
     ln -sf /dev/null "${STAGE_DIR}/etc/systemd/system/${unit}"

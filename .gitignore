@@ -9,6 +9,16 @@
 /out/
 /.build_cache/
 
+# Out-of-tree kernel module build intermediates
+*.ko
+*.o
+*.mod
+*.mod.c
+*.mod.o
+.*.cmd
+Module.symvers
+modules.order
+
 # Editor / OS temporaries
 *.swp
 *~

@@ -68,4 +68,13 @@ if compgen -G "${PATCH_DIR}/*.patch" > /dev/null; then
     done
 fi
 
+RTL8723DS_DIR="${SOURCES_DIR}/rtl8723ds"
+RTL8723DS_REPO="${RTL8723DS_REPO:-https://github.com/lwfinger/rtl8723ds.git}"
+if [ ! -f "${RTL8723DS_DIR}/Makefile" ]; then
+    echo "[bootstrap] Cloning standalone lwfinger/rtl8723ds into sources/rtl8723ds..."
+    rm -rf "${RTL8723DS_DIR}"
+    git -c http.version=HTTP/1.1 clone --depth=1 "${RTL8723DS_REPO}" "${RTL8723DS_DIR}"
+fi
+echo "[bootstrap] RTL8723DS commit: $(git -C "${RTL8723DS_DIR}" log -1 --oneline)"
+
 echo "[bootstrap] Ready."

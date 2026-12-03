@@ -211,14 +211,42 @@
 	pmsg-size = <0x40000>;
 };
 
-/* Shared BUCK2 domain across CPU, GPU, NPU, and DMC on Cherry-3566_V0 */
+/* Shared BUCK2 domain across CPU (<=1.416GHz), GPU (<=600MHz), NPU, and DMC on Cherry-3566_V0 */
 &cpu0 {
 	cpu-supply = <&vdd_buck2>;
+};
+
+&cpu0_opp_table {
+	/delete-node/ opp-1608000000;
+	/delete-node/ opp-1800000000;
 };
 
 &gpu {
 	mali-supply = <&vdd_buck2>;
 	status = "okay";
+};
+
+&gpu_opp_table {
+	rockchip,max-volt = <1150000>;
+
+	opp-200000000 {
+		opp-microvolt = <850000 850000 1150000>;
+	};
+	opp-300000000 {
+		opp-microvolt = <850000 850000 1150000>;
+	};
+	opp-400000000 {
+		opp-microvolt = <850000 850000 1150000>;
+	};
+	opp-600000000 {
+		opp-microvolt = <900000 900000 1150000>;
+		opp-microvolt-L0 = <900000 900000 1150000>;
+		opp-microvolt-L1 = <875000 875000 1150000>;
+		opp-microvolt-L2 = <850000 850000 1150000>;
+		opp-microvolt-L3 = <850000 850000 1150000>;
+	};
+	/delete-node/ opp-700000000;
+	/delete-node/ opp-800000000;
 };
 
 &rknpu {
@@ -525,7 +553,7 @@
 		charger {
 			compatible = "rk817,charger";
 			min_input_voltage = <4500>;
-			max_input_current = <2000>;
+			max_input_current = <850>;
 			max_chrg_current = <500>;
 			max_chrg_voltage = <4400>;
 			chrg_term_mode = <0>;
@@ -666,12 +694,16 @@
 	};
 };
 
-/* Display: VOP2 VP0 -> MIPI-DSI0 -> Sitronix ST7701S (480x800, 2-lane) */
+/* Display: VOP2 VP0 -> MIPI-DSI0 -> Sitronix ST7701S (480x800, 2-lane)
+ * Note: VOP logic is powered by fixed 1.0V vdd_0v9_buck (vdd_logic), NOT vdd_buck2.
+ * Omitting vop-supply matches stock 4.19 and avoids clamping vdd_buck2 to <=1.0V.
+ */
 &vop {
 	status = "okay";
-	vop-supply = <&vdd_buck2>;
-	assigned-clocks = <&cru DCLK_VOP0>, <&cru DCLK_VOP1>;
+	/delete-property/ operating-points-v2;
+	assigned-clocks = <&cru DCLK_VOP0>, <&cru DCLK_VOP1>, <&cru ACLK_VOP>;
 	assigned-clock-parents = <&pmucru PLL_HPLL>, <&cru PLL_VPLL>;
+	assigned-clock-rates = <0>, <0>, <198000000>;
 };
 
 &vop_mmu {
