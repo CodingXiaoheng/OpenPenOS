@@ -29,7 +29,7 @@ cleanup_mounts() {
 }
 trap cleanup_mounts EXIT
 
-PKGS="systemd,systemd-sysv,systemd-timesyncd,udev,dbus,kmod,procps,iproute2,iputils-ping,openssh-server,alsa-utils,i2c-tools,evtest,v4l-utils,libdrm-tests,iw,wpasupplicant,wireless-regdb,bluez,rfkill,less,nano,ca-certificates,weston,seatd,libseat1,libcairo2,libpangocairo-1.0-0,libpng16-16,libjpeg62-turbo,libcurl4,libsqlite3-0,fonts-wqy-microhei"
+PKGS="systemd,systemd-sysv,systemd-timesyncd,udev,dbus,kmod,procps,iproute2,iputils-ping,openssh-server,alsa-utils,i2c-tools,evtest,v4l-utils,libdrm-tests,iw,wpasupplicant,wireless-regdb,bluez,rfkill,less,nano,ca-certificates,curl,weston,seatd,libseat1,libgl1-mesa-dri,libegl-mesa0,libgles2-mesa,mesa-utils-bin,libcairo2,libpangocairo-1.0-0,libpng16-16,libjpeg62-turbo,libwebp7,libcurl4,libsqlite3-0,fonts-wqy-microhei"
 
 if [ ! -x "${STAGE_DIR}/bin/bash" ]; then
     rm -rf "${STAGE_DIR}"
@@ -65,10 +65,10 @@ PASS_HASH="$(openssl passwd -6 openpenos)"
 sed -i "s|^root:[^:]*:|root:${PASS_HASH}:|" "${STAGE_DIR}/etc/shadow"
 sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin yes/' "${STAGE_DIR}/etc/ssh/sshd_config" 2>/dev/null || true
 
-# Copy built kernel modules if available
+# Copy built kernel modules into usr/lib/modules (preserving usrmerge /lib -> usr/lib symlink)
 if [ -d "${ROOT_DIR}/out/youdao-x3s/modules/lib/modules" ]; then
-    mkdir -p "${STAGE_DIR}/lib/modules"
-    cp -a "${ROOT_DIR}/out/youdao-x3s/modules/lib/modules/"* "${STAGE_DIR}/lib/modules/"
+    mkdir -p "${STAGE_DIR}/usr/lib/modules"
+    cp -a "${ROOT_DIR}/out/youdao-x3s/modules/lib/modules/"* "${STAGE_DIR}/usr/lib/modules/"
 fi
 
 # 1. Hardware Watchdog seamless takeover by systemd PID 1 (prevents 25s U-Boot WDT reset)
@@ -426,14 +426,14 @@ EOF
 
 cat > "${STAGE_DIR}/etc/systemd/system/openpenos-weston.service" << 'EOF'
 [Unit]
-Description=OpenPenOS Pure-Black Rotated Weston Compositor
+Description=OpenPenOS Pure-Black Rotated Weston Compositor (Mali-G52 GLES2)
 After=systemd-user-sessions.service dbus.service
 
 [Service]
 Type=simple
 Environment=XDG_RUNTIME_DIR=/run/weston
-ExecStartPre=/bin/sh -c "mkdir -p -m 0700 /run/weston && echo 65 > /sys/class/backlight/backlight/brightness"
-ExecStart=/bin/sh -c "exec /usr/bin/weston --backend=drm-backend.so --seat=seat0 --continue-without-input --use-pixman --socket=wayland-0 --tty=1 --config=/etc/xdg/weston/weston.ini </dev/tty1"
+ExecStartPre=/bin/sh -c "mkdir -p -m 0700 /run/weston && rm -f /tmp/weston.log && echo 65 > /sys/class/backlight/backlight/brightness"
+ExecStart=/bin/sh -c "exec /usr/bin/weston --backend=drm-backend.so --seat=seat0 --continue-without-input --socket=wayland-0 --tty=1 --config=/etc/xdg/weston/weston.ini --log=/tmp/weston.log </dev/tty1"
 Restart=always
 RestartSec=1
 

@@ -5,7 +5,14 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SYSROOT="${SYSROOT:-${ROOT_DIR}/build/bookworm-sysroot}"
 
-if [ -f "${SYSROOT}/usr/include/cairo/cairo.h" ] && [ -f "${SYSROOT}/usr/lib/aarch64-linux-gnu/libwayland-client.so" ]; then
+if [ -f "${SYSROOT}/usr/include/cairo/cairo.h" ] && \
+   [ -f "${SYSROOT}/usr/include/KHR/khrplatform.h" ] && \
+   [ -f "${SYSROOT}/usr/include/EGL/egl.h" ] && \
+   [ -f "${SYSROOT}/usr/include/GLES2/gl2.h" ] && \
+   [ -f "${SYSROOT}/usr/lib/aarch64-linux-gnu/libwayland-client.so" ] && \
+   [ -f "${SYSROOT}/usr/lib/aarch64-linux-gnu/libbsd.so.0" -o -f "${SYSROOT}/lib/aarch64-linux-gnu/libbsd.so.0" ] && \
+   [ -f "${SYSROOT}/usr/lib/aarch64-linux-gnu/libEGL.so" ] && \
+   [ -f "${SYSROOT}/usr/lib/aarch64-linux-gnu/libGLESv2.so" ]; then
     echo "[sysroot] Debian Bookworm arm64 sysroot already ready at ${SYSROOT}"
     exit 0
 fi
@@ -15,17 +22,23 @@ mkdir -p "${SYSROOT}"
 TMP_DEB_DIR="$(mktemp -d)"
 trap 'rm -rf "${TMP_DEB_DIR}"' EXIT
 
-python3 - "${TMP_DEB_DIR}" << 'PY'
+python3 - "${TMP_DEB_DIR}" "${SYSROOT}" << 'PY'
 import gzip, os, sys, urllib.request
 
-out_dir = sys.argv[1]
+out_dir, sysroot = sys.argv[1], sys.argv[2]
+stamp_path = os.path.join(sysroot, ".installed_pkgs")
+installed = set()
+if os.path.exists(stamp_path):
+    installed = set(open(stamp_path).read().split())
 mirrors = [
     os.environ.get("DEBIAN_MIRROR", "https://mirrors.tuna.tsinghua.edu.cn/debian"),
     "http://deb.debian.org/debian",
 ]
 wanted = {
-    "libc6", "libc6-dev", "linux-libc-dev",
+    "libc6", "libc6-dev", "linux-libc-dev", "libstdc++6", "libgcc-s1",
     "libwayland-client0", "libwayland-cursor0", "libwayland-egl1", "libwayland-server0", "libwayland-dev",
+    "libegl1", "libegl-dev", "libgles2", "libgles-dev", "libgl1", "libgl-dev", "libglx0", "libglx-dev",
+    "libglvnd0", "libglvnd-dev", "libglvnd-core-dev", "mesa-common-dev", "libgbm1", "libgbm-dev", "libdrm2", "libdrm-dev",
     "libffi8", "libffi-dev",
     "libcairo2", "libcairo-gobject2", "libcairo-script-interpreter2", "libcairo2-dev",
     "libpixman-1-0", "libpixman-1-dev",
@@ -44,6 +57,7 @@ wanted = {
     "libxrender1", "libxrender-dev",
     "libxau6", "libxau-dev",
     "libxdmcp6", "libxdmcp-dev",
+    "libbsd0", "libmd0",
     "x11proto-dev",
 }
 
@@ -68,13 +82,28 @@ for stanza in pkgs_raw.split("\n\n"):
             pkg = line[9:].strip()
         elif line.startswith("Filename: "):
             fn = line[10:].strip()
-    if pkg in wanted and fn:
-        dest = os.path.join(out_dir, os.path.basename(fn))
+    if pkg in wanted and pkg not in installed and fn:
+        dest = os.path.join(out_dir, f"{pkg}__{os.path.basename(fn)}")
         urllib.request.urlretrieve(f"{used_mirror}/{fn}", dest)
 PY
 
+shopt -s nullglob
 for deb in "${TMP_DEB_DIR}"/*.deb; do
-    dpkg-deb -x "${deb}" "${SYSROOT}"
+    pkg_name="$(basename "${deb}" | sed 's/__.*//')"
+    if command -v dpkg-deb >/dev/null 2>&1; then
+        dpkg-deb -x "${deb}" "${SYSROOT}"
+    elif command -v bsdtar >/dev/null 2>&1; then
+        bsdtar -xOf "${deb}" 'data.tar*' | bsdtar -xf - -C "${SYSROOT}"
+    else
+        (
+            work_deb="$(mktemp -d)"
+            cd "${work_deb}"
+            ar x "${deb}"
+            tar -xf data.tar* -C "${SYSROOT}"
+            rm -rf "${work_deb}"
+        )
+    fi
+    echo "${pkg_name}" >> "${SYSROOT}/.installed_pkgs"
 done
 
 LIBDIR="${SYSROOT}/usr/lib/aarch64-linux-gnu"
@@ -92,6 +121,7 @@ find "${LIBDIR}" -maxdepth 1 -type l | while read -r lnk; do
 done
 
 # Rewrite GNU ld scripts to use sysroot-relative library names (avoids host /lib pollution)
+rm -f "${LIBDIR}/libc.so" "${LIBDIR}/libm.so"
 cat > "${LIBDIR}/libc.so" << 'EOF'
 OUTPUT_FORMAT(elf64-littleaarch64)
 GROUP ( libc.so.6 libc_nonshared.a AS_NEEDED ( ld-linux-aarch64.so.1 ) )
@@ -101,5 +131,8 @@ cat > "${LIBDIR}/libm.so" << 'EOF'
 OUTPUT_FORMAT(elf64-littleaarch64)
 GROUP ( libm.so.6 )
 EOF
+
+[ -e "${LIBDIR}/libstdc++.so.6" ] && ln -sfn libstdc++.so.6 "${LIBDIR}/libstdc++.so"
+[ -e "${SYSROOT}/lib/aarch64-linux-gnu/libgcc_s.so.1" ] && ln -sfn ../../../lib/aarch64-linux-gnu/libgcc_s.so.1 "${LIBDIR}/libgcc_s.so.1"
 
 echo "[sysroot] Ready at ${SYSROOT}"
