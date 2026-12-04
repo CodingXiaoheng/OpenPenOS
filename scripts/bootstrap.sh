@@ -77,4 +77,11 @@ if [ ! -f "${RTL8723DS_DIR}/Makefile" ]; then
 fi
 echo "[bootstrap] RTL8723DS commit: $(git -C "${RTL8723DS_DIR}" log -1 --oneline)"
 
+if [ -f "${ROOT_DIR}/.gitmodules" ]; then
+    echo "[bootstrap] Initializing git submodules..."
+    git -C "${ROOT_DIR}" submodule update --init --recursive
+fi
+
+"${ROOT_DIR}/scripts/setup-bookworm-sysroot.sh"
+
 echo "[bootstrap] Ready."

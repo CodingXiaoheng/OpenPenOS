@@ -1,29 +1,33 @@
 # OpenPenOS
 
-Open-source Linux firmware & dual-boot ecosystem for Rockchip-based smart dictionary pens, starting with **Youdao Dictionary Pen X3S (`RK3566` / `Cherry-3566`)**.
+Open-source Linux firmware, dual-boot loader, and pure-black MiniApp ecosystem for Rockchip-based smart dictionary pens, starting with **Youdao Dictionary Pen X3S (`RK3566` / `Cherry-3566`)**.
 
-## Design Goals
+## Highlights
 
-- **Non-Destructive Stock Coexistence**: Dual-boots Stock Firmware (`Linux 4.19`) and OpenPenOS (`Rockchip Linux 6.1` + `Debian arm64`) via a `kexec` / `switch_root` DRM boot menu, storing the OpenPenOS rootfs cleanly inside `/userdisk/.openpenos_root`.
-- **Zero-Flash Development Loop**: Pure-RAM USB boot (`Maskrom 0x0471/0x0472 -> RAM Fastboot -> ramboot.itb`) with hardware watchdog protection and `pstore`/`ramoops` crash logs during kernel bring-up.
-- **Clean Multi-Developer Workflow**: Standalone `rockchip-linux/kernel` (`develop-6.1`) fetched into `sources/kernel` via `./scripts/bootstrap.sh`, keeping board device trees (`boards/`), custom drivers (`drivers/`), and minimal kernel patches (`patches/`) isolated and reproducible.
-- **Community `.amr` MiniApp Compatibility & Offline NPU AI** *(Post-hardware bring-up)*: Open-source QuickJS + LVGL9 `.amr`-compatible container (`OpenFalcon`) paired with `RK3566` NPU local paper-scan OCR (`PP-OCRv4/v5`) and bilingual offline ASR (`sherpa-onnx`).
+- **Non-Destructive eMMC `boot_b` Dual-Boot**: Preserves Stock Firmware (`boot_a`, `Linux 4.19.111`) completely untouched. Flashes a compact LZ4-compressed `Linux 6.1.172` + `OpenPenBoot` DRM touch boot menu into unused `boot_b` via a bare-metal `zglue` decompressor stub, supporting touch/key selection between Stock OS (`kexec` jump) and OpenPenOS (`switch_root` into `/userdisk/.openpenos_root`).
+- **Complete X3S Hardware Support (`Linux 6.1.172`)**: VOP2 MIPI-DSI (`480×800`, `800×254` visible strip), Sitronix CF1216 touch (`drivers/touchscreen/`), RK817 PMIC/battery/charger/codec (speaker + dual PDM mics), SmartChip `SC031GS` 120fps global-shutter pen-tip camera (`drivers/camera/`) + white fill LED, `RTL8723DS` 2.4GHz Wi-Fi & H5 Bluetooth, RK3566 NPU (`rknpu` `0.9.6`) & Bifrost GPU, hardware watchdog handover, and USB Type-C hot-replug ADB re-enumeration.
+- **100% Clean-Room `.amr` MiniApp Runtime (`OpenFalcon`)**: MIT-licensed runtime submodule (`openfalcon/`) built on hardened **QuickJS `2025-09-13`** (with `2020-07-05` `BC_VERSION=1` `.js.bin` compatibility), clean-room `JQuick` C++ plugin ABI (`libJQuickBase.so` / `libjsapi_proxy.so`), Vue 2 `nvue` Flexbox engine, and pure-black (`#000000`) rotated Weston + Wayland/Cairo strip renderer—running unmodified `.amr` packages such as `PStore` inside isolated `/.openpenos_root/userdisk/` storage.
+- **Zero-Flash USB RAM-Boot Loop**: Supports pure-RAM development boot (`Maskrom -> RAM U-Boot -> ramboot.itb`) via `./tools/usb-ramboot.sh` with `pstore`/`ramoops` crash persistence before touching eMMC `boot_b`.
 
 ## Quick Start
 
 ```bash
-# 1. Fetch standalone Rockchip Linux 6.1 kernel source
+# 1. Fetch Rockchip Linux 6.1 kernel, RTL8723DS driver, submodules, and Bookworm arm64 sysroot
 make bootstrap
 
-# 2. Build kernel Image + X3S Device Tree + Pure-RAM FIT image
+# 2. Build kernel, OpenPenBoot dual-boot menu, ramboot.itb, boot_b.img, and OpenFalcon runtime
 make BOARD=youdao-x3s all
+
+# 3. Package reproducible Debian 12 (Bookworm) arm64 rootfs tarball
+make BOARD=youdao-x3s rootfs
 ```
 
 ## Repository Layout
 
-- `boards/youdao-x3s/` — X3S device tree (`dts/`), `kernel_defconfig`, hardware pinout (`HARDWARE.md`), and stock 4.19 reference dumps (`stock-ref/`).
-- `drivers/` — Out-of-tree / ported peripheral drivers (e.g. touchscreen).
+- `boards/youdao-x3s/` — X3S device tree (`dts/rk3566-youdao-x3s.dts`), `kernel_defconfig`, hardware pinout (`HARDWARE.md`), and stock reference dumps (`stock-ref/`).
+- `bootmenu/` — `OpenPenBoot` DRM touch dual-boot selector, `openpenos-kexec-stock` stock-OS jumper, and bare-metal `zglue` LZ4 decompressor stub.
+- `drivers/` — Ported peripheral kernel modules (`camera/sc031gs_x3s.c`, `touchscreen/sitronix_cf1216.c`).
+- `openfalcon/` — Git submodule for the standalone MIT-licensed **OpenFalcon** `.amr` MiniApp runtime, launcher, and `miniapp_cli`.
 - `patches/kernel-6.1/` — Minimal numbered patches applied to `sources/kernel`.
-- `bootmenu/` — Stage-1 DRM graphical boot selector & `kexec` handoff.
-- `rootfs/` — Reproducible Debian `arm64` `minbase` rootfs builder.
-- `scripts/` & `tools/` — Bootstrap, out-of-tree kernel build, and USB RAM-boot packaging scripts.
+- `rootfs/` — Rootless reproducible Debian 12 (`bookworm`) `arm64` rootfs builder (`build-debian-rootfs.sh`).
+- `scripts/` & `tools/` — Kernel/sysroot bootstrap scripts, initramfs builder, `ramboot.itb` / `boot_b.img` packers, USB RAM-boot runner, and `boot_b` flasher.
