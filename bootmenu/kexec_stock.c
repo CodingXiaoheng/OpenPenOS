@@ -293,32 +293,36 @@ static void write_sysfs_str(const char *path, const char *val)
 
 static void quiesce_drm_vop2(void)
 {
-	int fd = open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
-	if (fd < 0)
-		return;
+	for (int card = 0; card < 4; card++) {
+		char path[32];
+		snprintf(path, sizeof(path), "/dev/dri/card%d", card);
+		int fd = open(path, O_RDWR | O_CLOEXEC);
+		if (fd < 0)
+			continue;
 
-	ioctl(fd, DRM_IOCTL_SET_MASTER, 0);
+		ioctl(fd, DRM_IOCTL_SET_MASTER, 0);
 
-	struct drm_mode_card_res res = { 0 };
-	if (ioctl(fd, DRM_IOCTL_MODE_GETRESOURCES, &res) == 0 && res.count_crtcs > 0) {
-		uint32_t *crtcs = calloc(res.count_crtcs, sizeof(uint32_t));
-		if (crtcs) {
-			res.crtc_id_ptr = (uintptr_t)crtcs;
-			res.count_fbs = 0;
-			res.count_connectors = 0;
-			res.count_encoders = 0;
-			if (ioctl(fd, DRM_IOCTL_MODE_GETRESOURCES, &res) == 0) {
-				for (uint32_t i = 0; i < res.count_crtcs; i++) {
-					struct drm_mode_crtc crtc = { .crtc_id = crtcs[i] };
-					ioctl(fd, DRM_IOCTL_MODE_SETCRTC, &crtc);
+		struct drm_mode_card_res res = { 0 };
+		if (ioctl(fd, DRM_IOCTL_MODE_GETRESOURCES, &res) == 0 && res.count_crtcs > 0) {
+			uint32_t *crtcs = calloc(res.count_crtcs, sizeof(uint32_t));
+			if (crtcs) {
+				res.crtc_id_ptr = (uintptr_t)crtcs;
+				res.count_fbs = 0;
+				res.count_connectors = 0;
+				res.count_encoders = 0;
+				if (ioctl(fd, DRM_IOCTL_MODE_GETRESOURCES, &res) == 0) {
+					for (uint32_t i = 0; i < res.count_crtcs; i++) {
+						struct drm_mode_crtc crtc = { .crtc_id = crtcs[i] };
+						ioctl(fd, DRM_IOCTL_MODE_SETCRTC, &crtc);
+					}
 				}
+				free(crtcs);
 			}
-			free(crtcs);
 		}
-	}
 
-	ioctl(fd, DRM_IOCTL_DROP_MASTER, 0);
-	close(fd);
+		ioctl(fd, DRM_IOCTL_DROP_MASTER, 0);
+		close(fd);
+	}
 }
 
 static void arm_hardware_watchdog(int timeout_sec)
@@ -341,6 +345,7 @@ static void quiesce_hardware_for_kexec(void)
 	write_sysfs_str("/sys/class/leds/scan-white/brightness", "0");
 	write_sysfs_str("/sys/class/leds/scan-ir/brightness", "0");
 	write_sysfs_str("/sys/kernel/config/usb_gadget/rockchip/UDC", "\n");
+	write_sysfs_str("/sys/bus/platform/drivers/panfrost/unbind", "fde60000.gpu");
 
 	quiesce_drm_vop2();
 

@@ -228,6 +228,8 @@
 
 &gpu {
 	mali-supply = <&vdd_buck2>;
+	interrupt-names = "gpu", "mmu", "job";
+	clock-names = "gpu", "bus";
 	status = "okay";
 };
 

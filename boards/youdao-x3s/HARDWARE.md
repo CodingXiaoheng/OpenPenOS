@@ -89,3 +89,6 @@ Verified from live running stock firmware (`Linux 4.19.161`) and decompiled `boo
   - Mode: `640×480` @ **`120.0 fps`** 1-lane MIPI-CSI2 `Y10_1X10` (`hts = 0x036e`, `vts = 0x02ab`, `exp_def = 0x0052`), optical prism flip `{0x3220, 0x10}`, post-stream OTP load `{0x4418, 0x08}`, `{0x4419, 0x8e}`.
   - Per-unit factory crop calibration stored in Rockchip `vendor_storage` key `VENDOR_CUSTOM_ID_0D` (default fallback: `top=80,left=224,width=208,height=320`, `exposure=74,analogue_gain=45`).
 - **RKNPU**: `fde40000.npu` (`rknpu` + `rknpu_mmu`, 0.8 TOPS INT8/FP16).
+- **Mali-G52 Bifrost GPU (`fde60000.gpu`, `panfrost`)**:
+  - Hardware ID: `mali-g52 id 0x7402 major 0x1 minor 0x0`, open-source mainline `panfrost` DRM + Debian Bookworm Mesa (`OpenGL ES 3.1`, `kmsro` `rockchip_dri.so` + `panfrost_dri.so`).
+  - DT & Kernel Requirements: `interrupt-names = "gpu", "mmu", "job"`, `clock-names = "gpu", "bus"` (`<&scmi_clk 1>` DVFS + `<&cru CLK_GPU>` gate), `200/300/400/600 MHz` OPPs on shared `vdd_buck2` (`950–1350 mV`), and `# CONFIG_DRM_IGNORE_IOTCL_PERMIT is not set` (prevents `drm_getunique` NULL dereference on render nodes).

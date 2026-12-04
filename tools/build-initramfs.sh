@@ -197,8 +197,22 @@ if ! grep -q "openpenos.skip_menu=1" /proc/cmdline && [ -x /usr/bin/openpenboot 
     fi
 fi
 
-if [ ! -x /mnt/userdisk/.openpenos_root/usr/lib/systemd/systemd ] && [ ! -L /mnt/userdisk/.openpenos_root/sbin/init ]; then
-    log_msg "ERROR: /mnt/userdisk/.openpenos_root systemd init missing!"
+# Self-heal root directory mode (0755) and Debian usrmerge /lib -> usr/lib if an archive extraction replaced them
+if [ -d /mnt/userdisk/.openpenos_root ]; then
+    chown 0:0 /mnt/userdisk/.openpenos_root 2>/dev/null || true
+    chmod 0755 /mnt/userdisk/.openpenos_root 2>/dev/null || true
+fi
+if [ -d /mnt/userdisk/.openpenos_root/usr/lib ] && [ ! -L /mnt/userdisk/.openpenos_root/lib ] && [ -d /mnt/userdisk/.openpenos_root/lib ]; then
+    log_msg "Healing broken usrmerge /lib directory -> usr/lib symlink..."
+    cp -af /mnt/userdisk/.openpenos_root/lib/* /mnt/userdisk/.openpenos_root/usr/lib/ 2>/dev/null || true
+    rm -rf /mnt/userdisk/.openpenos_root/lib
+    ln -sf usr/lib /mnt/userdisk/.openpenos_root/lib
+    sync
+fi
+
+if { [ ! -x /mnt/userdisk/.openpenos_root/usr/lib/systemd/systemd ] && [ ! -L /mnt/userdisk/.openpenos_root/sbin/init ]; } || \
+   [ ! -e /mnt/userdisk/.openpenos_root/lib/ld-linux-aarch64.so.1 ]; then
+    log_msg "ERROR: /mnt/userdisk/.openpenos_root systemd init or ld-linux missing!"
     start_fallback_adb
 fi
 

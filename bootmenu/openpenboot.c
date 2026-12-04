@@ -95,19 +95,26 @@ static void set_backlight(int brightness)
 static int drm_init(struct opb_drm *d)
 {
 	memset(d, 0, sizeof(*d));
-	d->fd = open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
+	d->fd = -1;
+
+	struct drm_mode_card_res res;
+	for (int card = 0; card < 4; card++) {
+		char path[32];
+		snprintf(path, sizeof(path), "/dev/dri/card%d", card);
+		int fd = open(path, O_RDWR | O_CLOEXEC);
+		if (fd < 0)
+			continue;
+		memset(&res, 0, sizeof(res));
+		if (ioctl(fd, DRM_IOCTL_MODE_GETRESOURCES, &res) == 0 &&
+		    res.count_connectors > 0 && res.count_crtcs > 0) {
+			d->fd = fd;
+			ioctl(d->fd, DRM_IOCTL_SET_MASTER, 0);
+			break;
+		}
+		close(fd);
+	}
 	if (d->fd < 0)
 		return -1;
-
-	ioctl(d->fd, DRM_IOCTL_SET_MASTER, 0);
-
-	struct drm_mode_card_res res = { 0 };
-	if (ioctl(d->fd, DRM_IOCTL_MODE_GETRESOURCES, &res) < 0 ||
-	    res.count_connectors == 0 || res.count_crtcs == 0) {
-		close(d->fd);
-		d->fd = -1;
-		return -1;
-	}
 
 	uint32_t *conns = calloc(res.count_connectors, sizeof(uint32_t));
 	uint32_t *crtcs = calloc(res.count_crtcs, sizeof(uint32_t));

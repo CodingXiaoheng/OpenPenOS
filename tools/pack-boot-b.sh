@@ -115,7 +115,7 @@ stop_wdt_for_switch_root() {
     if [ -n "${WDT_PID}" ]; then
         kill "${WDT_PID}" 2>/dev/null || true
         wait "${WDT_PID}" 2>/dev/null || true
-        [ -n "${WDT_DEV}" ] && printf 'V' > "${WDT_DEV}" 2>/dev/null || true
+        # Keep hardware WDT armed (25s) across switch_root; systemd PID 1 takes over within 1s
     fi
 }
 
@@ -174,7 +174,21 @@ if [ "${BOOT_CHOICE}" -eq 20 ]; then
     /usr/bin/openpenboot --kexec-stock
 fi
 
-if [ -x /mnt/userdisk/.openpenos_root/usr/lib/systemd/systemd ] || [ -L /mnt/userdisk/.openpenos_root/sbin/init ]; then
+# Self-heal Debian usrmerge /lib -> usr/lib if an archive extraction replaced the symlink
+if [ -d /mnt/userdisk/.openpenos_root ]; then
+    chown 0:0 /mnt/userdisk/.openpenos_root 2>/dev/null || true
+    chmod 0755 /mnt/userdisk/.openpenos_root 2>/dev/null || true
+fi
+if [ -d /mnt/userdisk/.openpenos_root/usr/lib ] && [ ! -L /mnt/userdisk/.openpenos_root/lib ] && [ -d /mnt/userdisk/.openpenos_root/lib ]; then
+    log_msg "Healing broken usrmerge /lib directory -> usr/lib symlink..."
+    cp -af /mnt/userdisk/.openpenos_root/lib/* /mnt/userdisk/.openpenos_root/usr/lib/ 2>/dev/null || true
+    rm -rf /mnt/userdisk/.openpenos_root/lib
+    ln -sf usr/lib /mnt/userdisk/.openpenos_root/lib
+    sync
+fi
+
+if { [ -x /mnt/userdisk/.openpenos_root/usr/lib/systemd/systemd ] || [ -L /mnt/userdisk/.openpenos_root/sbin/init ]; } && \
+   [ -e /mnt/userdisk/.openpenos_root/lib/ld-linux-aarch64.so.1 ]; then
     log_msg "Switching root into /mnt/userdisk/.openpenos_root (/sbin/init)..."
     mkdir -p /mnt/userdisk/.openpenos_root/mnt/userdisk
     mount --bind /mnt/userdisk/.openpenos_root /newroot

@@ -1,0 +1,75 @@
+diff --git a/drivers/gpu/drm/panfrost/panfrost_mmu.c b/drivers/gpu/drm/panfrost/panfrost_mmu.c
+index e961fa277..1937d73a4 100644
+--- a/drivers/gpu/drm/panfrost/panfrost_mmu.c
++++ b/drivers/gpu/drm/panfrost/panfrost_mmu.c
+@@ -180,8 +180,8 @@ u32 panfrost_mmu_as_get(struct panfrost_device *pfdev, struct panfrost_mmu *mmu)
+ 			 * clearing+unmasking the AS interrupts.
+ 			 */
+ 			mmu_write(pfdev, MMU_INT_CLEAR, mask);
+-			mmu_write(pfdev, MMU_INT_MASK, ~pfdev->as_faulty_mask);
+ 			pfdev->as_faulty_mask &= ~mask;
++			mmu_write(pfdev, MMU_INT_MASK, ~pfdev->as_faulty_mask);
+ 			panfrost_mmu_enable(pfdev, mmu);
+ 		}
+ 
+@@ -446,6 +446,7 @@ static int panfrost_mmu_map_fault_addr(struct panfrost_device *pfdev, int as,
+ 	pgoff_t page_offset;
+ 	struct sg_table *sgt;
+ 	struct page **pages;
++	bool pages_allocated = false;
+ 
+ 	bomapping = addr_to_mapping(pfdev, as, addr);
+ 	if (!bomapping)
+@@ -487,6 +488,7 @@ static int panfrost_mmu_map_fault_addr(struct panfrost_device *pfdev, int as,
+ 		}
+ 		bo->base.pages = pages;
+ 		bo->base.pages_use_count = 1;
++		pages_allocated = true;
+ 	} else {
+ 		pages = bo->base.pages;
+ 		if (pages[page_offset]) {
+@@ -502,10 +504,9 @@ static int panfrost_mmu_map_fault_addr(struct panfrost_device *pfdev, int as,
+ 	for (i = page_offset; i < page_offset + NUM_FAULT_PAGES; i++) {
+ 		pages[i] = shmem_read_mapping_page(mapping, i);
+ 		if (IS_ERR(pages[i])) {
+-			mutex_unlock(&bo->base.pages_lock);
+ 			ret = PTR_ERR(pages[i]);
+ 			pages[i] = NULL;
+-			goto err_pages;
++			goto err_unlock;
+ 		}
+ 	}
+ 
+@@ -536,7 +537,22 @@ static int panfrost_mmu_map_fault_addr(struct panfrost_device *pfdev, int as,
+ err_map:
+ 	sg_free_table(sgt);
+ err_pages:
+-	drm_gem_shmem_put_pages(&bo->base);
++	mutex_lock(&bo->base.pages_lock);
++err_unlock:
++	while (i-- > page_offset) {
++		if (pages[i]) {
++			put_page(pages[i]);
++			pages[i] = NULL;
++		}
++	}
++	if (pages_allocated) {
++		bo->base.pages_use_count = 0;
++		kvfree(bo->base.pages);
++		bo->base.pages = NULL;
++		kvfree(bo->sgts);
++		bo->sgts = NULL;
++	}
++	mutex_unlock(&bo->base.pages_lock);
+ err_bo:
+ 	panfrost_gem_mapping_put(bomapping);
+ 	return ret;
+@@ -757,6 +773,8 @@ int panfrost_mmu_init(struct panfrost_device *pfdev)
+ 	if (irq <= 0)
+ 		return -ENODEV;
+ 
++	panfrost_mmu_reset(pfdev);
++
+ 	err = devm_request_threaded_irq(pfdev->dev, irq,
+ 					panfrost_mmu_irq_handler,
+ 					panfrost_mmu_irq_handler_thread,
