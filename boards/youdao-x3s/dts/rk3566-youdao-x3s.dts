@@ -232,23 +232,33 @@
 };
 
 &gpu_opp_table {
-	rockchip,max-volt = <1150000>;
+	/delete-property/ rockchip,supported-hw;
+	rockchip,max-volt = <1350000>;
 
+	/*
+	 * Strip vendor opp-supported-hw so mainline panfrost probes cleanly,
+	 * keep min >= 950mV and max = 1350mV so shared vdd_buck2 never under-volts
+	 * DDR/NPU or clamps CPU 1.416GHz boost.
+	 */
 	opp-200000000 {
-		opp-microvolt = <850000 850000 1150000>;
+		/delete-property/ opp-supported-hw;
+		opp-microvolt = <950000 950000 1350000>;
 	};
 	opp-300000000 {
-		opp-microvolt = <850000 850000 1150000>;
+		/delete-property/ opp-supported-hw;
+		opp-microvolt = <950000 950000 1350000>;
 	};
 	opp-400000000 {
-		opp-microvolt = <850000 850000 1150000>;
+		/delete-property/ opp-supported-hw;
+		opp-microvolt = <950000 950000 1350000>;
 	};
 	opp-600000000 {
-		opp-microvolt = <900000 900000 1150000>;
-		opp-microvolt-L0 = <900000 900000 1150000>;
-		opp-microvolt-L1 = <875000 875000 1150000>;
-		opp-microvolt-L2 = <850000 850000 1150000>;
-		opp-microvolt-L3 = <850000 850000 1150000>;
+		/delete-property/ opp-supported-hw;
+		/delete-property/ opp-microvolt-L0;
+		/delete-property/ opp-microvolt-L1;
+		/delete-property/ opp-microvolt-L2;
+		/delete-property/ opp-microvolt-L3;
+		opp-microvolt = <975000 975000 1350000>;
 	};
 	/delete-node/ opp-700000000;
 	/delete-node/ opp-800000000;

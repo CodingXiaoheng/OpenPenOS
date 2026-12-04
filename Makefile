@@ -1,9 +1,9 @@
 BOARD ?= youdao-x3s
 JOBS  ?= $(shell nproc)
 
-.PHONY: all bootstrap kernel dtb bootmenu ramboot boot_b rootfs clean
+.PHONY: all bootstrap kernel dtb bootmenu ramboot boot_b openfalcon rootfs clean
 
-all: kernel bootmenu ramboot boot_b
+all: kernel bootmenu ramboot boot_b openfalcon
 
 bootstrap:
 	./scripts/bootstrap.sh
@@ -25,7 +25,10 @@ ramboot: bootmenu
 boot_b: bootmenu
 	BOARD=$(BOARD) JOBS=$(JOBS) ./tools/pack-boot-b.sh
 
-rootfs:
+openfalcon:
+	$(MAKE) -C openfalcon -j$(JOBS) CROSS_COMPILE=aarch64-linux-gnu- SYSROOT=$(CURDIR)/build/bookworm-sysroot
+
+rootfs: openfalcon
 	./rootfs/build-debian-rootfs.sh
 
 clean:

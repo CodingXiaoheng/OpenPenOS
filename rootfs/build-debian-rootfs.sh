@@ -29,7 +29,7 @@ cleanup_mounts() {
 }
 trap cleanup_mounts EXIT
 
-PKGS="systemd,systemd-sysv,udev,dbus,kmod,procps,iproute2,iputils-ping,openssh-server,alsa-utils,i2c-tools,evtest,v4l-utils,libdrm-tests,iw,wpasupplicant,bluez,rfkill,less,nano,ca-certificates"
+PKGS="systemd,systemd-sysv,udev,dbus,kmod,procps,iproute2,iputils-ping,openssh-server,alsa-utils,i2c-tools,evtest,v4l-utils,libdrm-tests,iw,wpasupplicant,bluez,rfkill,less,nano,ca-certificates,weston,seatd,libseat1,libcairo2,libpangocairo-1.0-0,libpng16-16,libjpeg62-turbo,libcurl4,libsqlite3-0,fonts-wqy-microhei"
 
 if [ ! -x "${STAGE_DIR}/bin/bash" ]; then
     rm -rf "${STAGE_DIR}"
@@ -153,6 +153,7 @@ done
 if [ -n "${UDC}" ]; then
     echo "" > "${G}/UDC" 2>/dev/null || true
     echo "${UDC}" > "${G}/UDC"
+    echo connect > "/sys/class/udc/${UDC}/soft_connect" 2>/dev/null || true
     log_kmsg "ADB gadget bound to UDC=${UDC} (adbd pid=${ADBD_PID})"
 else
     log_kmsg "ERROR: No UDC found in /sys/class/udc!"
@@ -296,11 +297,115 @@ ExecStart=/usr/local/sbin/openpenos-hw-init.sh
 WantedBy=multi-user.target
 EOF
 
+mkdir -p "${STAGE_DIR}/etc/udev/rules.d"
+cat > "${STAGE_DIR}/usr/local/sbin/openpenos-usb-replug.sh" << 'EOF'
+#!/bin/sh
+(
+    sleep 0.8
+    UDC="$(ls /sys/class/udc 2>/dev/null | head -n 1 || true)"
+    [ -z "${UDC}" ] && exit 0
+    STATE="$(cat "/sys/class/udc/${UDC}/state" 2>/dev/null || true)"
+    if [ "${STATE}" != "configured" ]; then
+        systemctl restart openpenos-usb-gadget.service 2>/dev/null || true
+        sleep 0.3
+        echo disconnect > "/sys/class/udc/${UDC}/soft_connect" 2>/dev/null || true
+        sleep 0.2
+        echo connect > "/sys/class/udc/${UDC}/soft_connect" 2>/dev/null || true
+    fi
+) >/dev/null 2>&1 &
+exit 0
+EOF
+chmod 0755 "${STAGE_DIR}/usr/local/sbin/openpenos-usb-replug.sh"
+
+cat > "${STAGE_DIR}/etc/udev/rules.d/99-openpenos-usb-replug.rules" << 'EOF'
+SUBSYSTEM=="power_supply", KERNEL=="usb", ACTION=="change", ENV{POWER_SUPPLY_ONLINE}=="1", RUN+="/usr/local/sbin/openpenos-usb-replug.sh"
+SUBSYSTEM=="typec", KERNEL=="port0-partner", ACTION=="add", RUN+="/usr/local/sbin/openpenos-usb-replug.sh"
+EOF
+
+# 4. Isolated MiniApp storage (/userdisk, /userdata, /data -> userdata inside .openpenos_root)
+mkdir -p "${STAGE_DIR}/userdisk/miniapp/data/mini_app/pkg" \
+         "${STAGE_DIR}/userdisk/miniapp/data/mini_app/data" \
+         "${STAGE_DIR}/userdisk/pstore" \
+         "${STAGE_DIR}/userdisk/loli/datas" \
+         "${STAGE_DIR}/userdata/cfg" \
+         "${STAGE_DIR}/userdata/applog" \
+         "${STAGE_DIR}/etc/miniapp/resources" \
+         "${STAGE_DIR}/etc/systemd/logind.conf.d" \
+         "${STAGE_DIR}/etc/xdg/weston"
+ln -sfn userdata "${STAGE_DIR}/data"
+
+cat > "${STAGE_DIR}/etc/systemd/logind.conf.d/10-openpenos.conf" << 'EOF'
+[Login]
+HandlePowerKey=ignore
+HandleSuspendKey=ignore
+EOF
+
+cat > "${STAGE_DIR}/etc/xdg/weston/weston.ini" << 'EOF'
+[core]
+idle-time=0
+require-input=false
+
+[shell]
+panel-position=none
+locking=false
+background-color=0xff000000
+
+[output]
+name=DSI-1
+transform=rotate-270
+EOF
+
+cat > "${STAGE_DIR}/etc/systemd/system/openpenos-weston.service" << 'EOF'
+[Unit]
+Description=OpenPenOS Pure-Black Rotated Weston Compositor
+After=systemd-user-sessions.service dbus.service
+
+[Service]
+Type=simple
+Environment=XDG_RUNTIME_DIR=/run/weston
+ExecStartPre=/bin/sh -c "mkdir -p -m 0700 /run/weston && echo 65 > /sys/class/backlight/backlight/brightness"
+ExecStart=/bin/sh -c "exec /usr/bin/weston --backend=drm-backend.so --seat=seat0 --continue-without-input --use-pixman --socket=wayland-0 --tty=1 --config=/etc/xdg/weston/weston.ini </dev/tty1"
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# 5. Install OpenFalcon clean-room MiniApp runtime if built
+if [ -x "${ROOT_DIR}/openfalcon/build/aarch64/miniapp" ]; then
+    make -C "${ROOT_DIR}/openfalcon" CROSS_COMPILE=aarch64-linux-gnu- SYSROOT="${ROOT_DIR}/build/bookworm-sysroot" DESTDIR="${STAGE_DIR}" install
+fi
+
+cat > "${STAGE_DIR}/etc/systemd/system/openpenos-miniapp.service" << 'EOF'
+[Unit]
+Description=OpenFalcon Pure-Black MiniApp Runtime & Home Launcher
+After=openpenos-weston.service openpenos-hw-init.service
+Requires=openpenos-weston.service
+
+[Service]
+Type=simple
+Environment=XDG_RUNTIME_DIR=/run/weston
+Environment=WAYLAND_DISPLAY=wayland-0
+Environment=TZ=Asia/Shanghai
+ExecStartPre=/bin/sh -c "for i in $(seq 1 50); do [ -S /run/weston/wayland-0 ] && exit 0; sleep 0.1; done; exit 1"
+ExecStart=/usr/bin/miniapp --x3s-strip
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
 mkdir -p "${STAGE_DIR}/etc/systemd/system/sysinit.target.wants"
 ln -sf /etc/systemd/system/openpenos-usb-gadget.service \
     "${STAGE_DIR}/etc/systemd/system/sysinit.target.wants/openpenos-usb-gadget.service"
 ln -sf /etc/systemd/system/openpenos-hw-init.service \
     "${STAGE_DIR}/etc/systemd/system/multi-user.target.wants/openpenos-hw-init.service"
+ln -sf /etc/systemd/system/openpenos-weston.service \
+    "${STAGE_DIR}/etc/systemd/system/multi-user.target.wants/openpenos-weston.service"
+ln -sf /etc/systemd/system/openpenos-miniapp.service \
+    "${STAGE_DIR}/etc/systemd/system/multi-user.target.wants/openpenos-miniapp.service"
 
 for unit in apt-daily.timer apt-daily-upgrade.timer e2scrub_all.timer fstrim.timer systemd-networkd-wait-online.service; do
     ln -sf /dev/null "${STAGE_DIR}/etc/systemd/system/${unit}"
