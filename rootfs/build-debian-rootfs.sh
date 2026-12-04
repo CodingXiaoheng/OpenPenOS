@@ -9,7 +9,7 @@ fi
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_TAR="${ROOT_DIR}/out/openpenos-debian-bookworm-arm64.tar.gz"
 STAGE_DIR="${ROOT_DIR}/build/debian-rootfs"
-DEBIAN_MIRROR="${DEBIAN_MIRROR:-http://mirrors.tuna.tsinghua.edu.cn/debian}"
+DEBIAN_MIRROR="${DEBIAN_MIRROR:-http://mirrors.ustc.edu.cn/debian}"
 FALLBACK_MIRROR="http://deb.debian.org/debian"
 
 STAGE_CACHE="/home/xiaoheng/Documents/youdao/RK_MTP_DebugTool/.build_cache/initramfs_stage"
@@ -29,7 +29,7 @@ cleanup_mounts() {
 }
 trap cleanup_mounts EXIT
 
-PKGS="systemd,systemd-sysv,systemd-timesyncd,udev,dbus,kmod,procps,iproute2,iputils-ping,openssh-server,alsa-utils,i2c-tools,evtest,v4l-utils,libdrm-tests,iw,wpasupplicant,wireless-regdb,bluez,rfkill,less,nano,ca-certificates,curl,weston,seatd,libseat1,libgl1-mesa-dri,libegl-mesa0,libgles2-mesa,mesa-utils-bin,libcairo2,libpangocairo-1.0-0,libpng16-16,libjpeg62-turbo,libwebp7,libcurl4,libsqlite3-0,fonts-wqy-microhei"
+PKGS="systemd,systemd-sysv,systemd-timesyncd,udev,dbus,kmod,procps,iproute2,iputils-ping,openssh-server,alsa-utils,i2c-tools,evtest,v4l-utils,libdrm-tests,iw,wpasupplicant,wireless-regdb,bluez,rfkill,less,nano,ca-certificates,curl,weston,seatd,libseat1,libgl1-mesa-dri,libegl-mesa0,libgles2-mesa,mesa-utils-bin,libcairo2,libpangocairo-1.0-0,libpng16-16,libjpeg62-turbo,libwebp7,libcurl4,libsqlite3-0,libopencv-video406,libopencv-calib3d406,libopencv-features2d406,libopencv-imgproc406,libopencv-core406,fonts-wqy-microhei"
 
 if [ ! -x "${STAGE_DIR}/bin/bash" ]; then
     rm -rf "${STAGE_DIR}"
@@ -258,11 +258,15 @@ set -eu
 /sbin/hwclock --hctosys --localtime >/dev/null 2>&1 || true
 
 # 1. Configure RK817 Speaker + Dual PDM Mic routing
+# Note: On X3S PCB, SDI0 is RK817 internal adc-for-loopback AEC reference, whereas physical
+# dual MEMS PDM microphones are wired to pdmm0_sdi1 (SDI1) -> route PATH0 from SDI1!
 amixer -c 0 sset 'Playback Path' 'SPK' >/dev/null 2>&1 || true
 amixer -c 0 sset 'DAC' 215 >/dev/null 2>&1 || true
 amixer -c 0 sset 'Capture MIC Path' 'Main Mic' >/dev/null 2>&1 || true
 amixer -c 0 sset 'MIC Boost Gain' 2 >/dev/null 2>&1 || true
 amixer -c 0 sset 'ADC PGA Gain' 12 >/dev/null 2>&1 || true
+amixer -c 0 sset 'PDM Receive PATH0 Source Select' 'From SDI1' >/dev/null 2>&1 || true
+amixer -c 0 sset 'PDM Receive PATH1 Source Select' 'From SDI0' >/dev/null 2>&1 || true
 
 # 2. Seed RTL8723DS BT firmware & rtk_hciattach from read-only stock system_a if missing
 if [ ! -f /lib/firmware/rtlbt/rtl8723d_fw ] && [ -b /dev/mmcblk1p10 ]; then
@@ -538,6 +542,40 @@ if [ -x "${ROOT_DIR}/openfalcon/build/aarch64/miniapp" ]; then
     make -C "${ROOT_DIR}/openfalcon" CROSS_COMPILE=aarch64-linux-gnu- SYSROOT="${ROOT_DIR}/build/bookworm-sysroot" DESTDIR="${STAGE_DIR}" install
 fi
 
+# 6b. Install OpenPenOS AI Daemon (openpen-aid) + ONNX/Sherpa runtime + default models if built
+if [ -x "${ROOT_DIR}/build/openpen-aid-aarch64/openpen-aid" ]; then
+    install -d "${STAGE_DIR}/usr/bin" "${STAGE_DIR}/usr/lib/openpen-ai" "${STAGE_DIR}/userdata/models"
+    install -m 0755 "${ROOT_DIR}/build/openpen-aid-aarch64/openpen-aid" "${STAGE_DIR}/usr/bin/openpen-aid"
+    install -m 0755 "${ROOT_DIR}/build/openpen-aid-aarch64/openpen-ai" "${STAGE_DIR}/usr/bin/openpen-ai"
+    if [ -d "${ROOT_DIR}/build/ai-sdk/aarch64/sherpa_onnx/lib" ]; then
+        cp -a "${ROOT_DIR}/build/ai-sdk/aarch64/sherpa_onnx/lib/"*.so* "${STAGE_DIR}/usr/lib/openpen-ai/"
+    fi
+    if [ -d "${ROOT_DIR}/build/ai-models" ]; then
+        cp -a "${ROOT_DIR}/build/ai-models/"* "${STAGE_DIR}/userdata/models/"
+    fi
+fi
+
+cat > "${STAGE_DIR}/etc/systemd/system/openpenos-aid.service" << 'EOF'
+[Unit]
+Description=OpenPenOS Clean-Room AI Service (OCR & Speech Recognition)
+After=openpenos-hw-init.service
+Wants=openpenos-hw-init.service
+
+[Service]
+Type=simple
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=LD_LIBRARY_PATH=/usr/lib/openpen-ai
+Environment=TZ=Asia/Shanghai
+RuntimeDirectory=openpen
+ExecStart=/usr/bin/openpen-aid --sock /run/openpen/ai.sock
+ExecStopPost=-/bin/sh -c "echo 0 > /sys/class/leds/scan-white/brightness"
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
 cat > "${STAGE_DIR}/etc/systemd/system/openpenos-miniapp.service" << 'EOF'
 [Unit]
 Description=OpenFalcon Pure-Black MiniApp Runtime & Home Launcher
@@ -575,6 +613,8 @@ ln -sf /etc/systemd/system/openpenos-hw-init.service \
     "${STAGE_DIR}/etc/systemd/system/multi-user.target.wants/openpenos-hw-init.service"
 ln -sf /etc/systemd/system/openpenos-weston.service \
     "${STAGE_DIR}/etc/systemd/system/multi-user.target.wants/openpenos-weston.service"
+ln -sf /etc/systemd/system/openpenos-aid.service \
+    "${STAGE_DIR}/etc/systemd/system/multi-user.target.wants/openpenos-aid.service"
 ln -sf /etc/systemd/system/openpenos-miniapp.service \
     "${STAGE_DIR}/etc/systemd/system/multi-user.target.wants/openpenos-miniapp.service"
 

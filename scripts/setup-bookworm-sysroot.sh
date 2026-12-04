@@ -6,10 +6,13 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SYSROOT="${SYSROOT:-${ROOT_DIR}/build/bookworm-sysroot}"
 
 if [ -f "${SYSROOT}/usr/include/cairo/cairo.h" ] && \
+   [ -f "${SYSROOT}/usr/include/alsa/asoundlib.h" ] && \
+   [ -f "${SYSROOT}/usr/include/opencv4/opencv2/video/tracking.hpp" ] && \
    [ -f "${SYSROOT}/usr/include/KHR/khrplatform.h" ] && \
    [ -f "${SYSROOT}/usr/include/EGL/egl.h" ] && \
    [ -f "${SYSROOT}/usr/include/GLES2/gl2.h" ] && \
    [ -f "${SYSROOT}/usr/lib/aarch64-linux-gnu/libwayland-client.so" ] && \
+   [ -f "${SYSROOT}/usr/lib/aarch64-linux-gnu/libopencv_video.so" ] && \
    [ -f "${SYSROOT}/usr/lib/aarch64-linux-gnu/libbsd.so.0" -o -f "${SYSROOT}/lib/aarch64-linux-gnu/libbsd.so.0" ] && \
    [ -f "${SYSROOT}/usr/lib/aarch64-linux-gnu/libEGL.so" ] && \
    [ -f "${SYSROOT}/usr/lib/aarch64-linux-gnu/libGLESv2.so" ]; then
@@ -31,7 +34,8 @@ installed = set()
 if os.path.exists(stamp_path):
     installed = set(open(stamp_path).read().split())
 mirrors = [
-    os.environ.get("DEBIAN_MIRROR", "https://mirrors.tuna.tsinghua.edu.cn/debian"),
+    os.environ.get("DEBIAN_MIRROR", "https://mirrors.ustc.edu.cn/debian"),
+    "https://mirrors.tuna.tsinghua.edu.cn/debian",
     "http://deb.debian.org/debian",
 ]
 wanted = {
@@ -58,6 +62,13 @@ wanted = {
     "libxau6", "libxau-dev",
     "libxdmcp6", "libxdmcp-dev",
     "libbsd0", "libmd0",
+    "libasound2", "libasound2-dev",
+    "libopencv-core406", "libopencv-imgproc406", "libopencv-flann406",
+    "libopencv-features2d406", "libopencv-calib3d406", "libopencv-video406", "libopencv-dnn406",
+    "libopencv-core-dev", "libopencv-imgproc-dev", "libopencv-flann-dev",
+    "libopencv-features2d-dev", "libopencv-calib3d-dev", "libopencv-video-dev",
+    "libtbb12", "libtbbmalloc2", "libtbbbind-2-5", "libhwloc15",
+    "libblas3", "liblapack3", "libgfortran5", "libprotobuf32", "libprotobuf-lite32",
     "x11proto-dev",
 }
 
@@ -134,5 +145,7 @@ EOF
 
 [ -e "${LIBDIR}/libstdc++.so.6" ] && ln -sfn libstdc++.so.6 "${LIBDIR}/libstdc++.so"
 [ -e "${SYSROOT}/lib/aarch64-linux-gnu/libgcc_s.so.1" ] && ln -sfn ../../../lib/aarch64-linux-gnu/libgcc_s.so.1 "${LIBDIR}/libgcc_s.so.1"
+[ -e "${LIBDIR}/blas/libblas.so.3" ] && ln -sfn blas/libblas.so.3 "${LIBDIR}/libblas.so.3"
+[ -e "${LIBDIR}/lapack/liblapack.so.3" ] && ln -sfn lapack/liblapack.so.3 "${LIBDIR}/liblapack.so.3"
 
 echo "[sysroot] Ready at ${SYSROOT}"

@@ -1,9 +1,9 @@
 BOARD ?= youdao-x3s
 JOBS  ?= $(shell nproc)
 
-.PHONY: all bootstrap sysroot kernel dtb bootmenu ramboot boot_b openfalcon rootfs clean
+.PHONY: all bootstrap sysroot kernel dtb bootmenu ramboot boot_b openfalcon aid rootfs clean
 
-all: kernel bootmenu ramboot boot_b openfalcon
+all: kernel bootmenu ramboot boot_b openfalcon aid
 
 bootstrap:
 	./scripts/bootstrap.sh
@@ -32,7 +32,11 @@ boot_b: bootmenu
 openfalcon: sysroot
 	$(MAKE) -C openfalcon -j$(JOBS) CROSS_COMPILE=aarch64-linux-gnu- SYSROOT=$(CURDIR)/build/bookworm-sysroot
 
-rootfs: openfalcon
+aid: sysroot
+	./scripts/setup-openpen-ai.sh
+	$(MAKE) -C services/openpen-aid -j$(JOBS) TARGET=aarch64
+
+rootfs: openfalcon aid
 	./rootfs/build-debian-rootfs.sh
 
 clean:

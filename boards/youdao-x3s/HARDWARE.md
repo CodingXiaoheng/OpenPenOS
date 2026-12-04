@@ -79,7 +79,7 @@ Verified from live running stock firmware (`Linux 4.19.161`) and decompiled `boo
   - Touch Report (`0x11`): Byte 0 = key mask; 4-byte finger slots at `0x12 + 4*i` (`valid = p[0] & 0x80`, `raw_x = p[1] | ((p[0] & 0x70) << 4)`, `x = raw_x + 113`, `y = p[2] | ((p[0] & 0x0f) << 8)`), `IRQF_TRIGGER_FALLING | IRQF_ONESHOT`.
 - **Audio (`RK817` Codec, `simple-audio-card`)**:
   - Speaker Playback: `hw:0,0` (`fe410000.i2s-rk817-hifi`, `48000 Hz` S16_LE stereo), enabled via `amixer -c 0 sset 'Playback Path' 'SPK'`.
-  - Dual Microphone Capture: **`hw:0,1`** (`fe440000.pdm-rk817-voice`, `16000 Hz` S16_LE stereo via `pdmdata-out-enable`), enabled via `amixer -c 0 sset 'Capture MIC Path' 'Main Mic'`.
+  - Dual Microphone Capture: **`hw:0,1`** (`fe440000.pdm-rk817-voice`, `16000 Hz` S16_LE). Physical dual MEMS PDM microphones are wired to **`pdmm0_sdi1` (`SDI1`)** while `SDI0` carries RK817's `adc-for-loopback` speaker AEC reference; route `PATH0` to `SDI1` via `amixer -c 0 sset 'PDM Receive PATH0 Source Select' 'From SDI1'`.
 - **Type-C USB / Analog Audio Mux**:
   - `GPIO0_B6` (`gpio-14`): `1` routes Type-C D+/D- to RK3566 USB2 PHY (`u2phy0_otg`); `0` routes to RK817 analog headphone output. Held HIGH via `typec-usb-mux-hog`.
 - **Wireless (`Realtek RTL8723DS`)**:

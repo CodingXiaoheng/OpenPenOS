@@ -62,6 +62,7 @@ struct input_slot {
 };
 
 static uint32_t canvas[LAND_W * LAND_H];
+static int g_left_hand_grip;
 
 static uint64_t monotonic_ms(void)
 {
@@ -245,12 +246,12 @@ static void drm_present(struct opb_drm *d)
 
 	uint32_t stride_px = d->pitch / 4;
 	for (int ly = 0; ly < LAND_H; ly++) {
-		int px = X_OFFSET + ly;
+		int px = X_OFFSET + (g_left_hand_grip ? (LAND_H - 1 - ly) : ly);
 		if (px < 0 || px >= (int)d->mode.hdisplay)
 			continue;
 		const uint32_t *row = &canvas[ly * LAND_W];
 		for (int lx = 0; lx < LAND_W; lx++) {
-			int py = (PANEL_H - 1) - lx;
+			int py = g_left_hand_grip ? lx : ((PANEL_H - 1) - lx);
 			if (py >= 0 && py < (int)d->mode.vdisplay)
 				d->map[py * stride_px + px] = row[lx];
 		}
@@ -489,6 +490,34 @@ static int check_oneshot_files(int *default_sel)
 	return -1;
 }
 
+static void load_grip_hand_config(void)
+{
+	const char *cfg_paths[] = {
+		"/mnt/userdisk/.openpenos_root/userdata/cfg/sys_config.conf",
+		"/userdisk/.openpenos_root/userdata/cfg/sys_config.conf",
+		"/userdata/cfg/sys_config.conf",
+	};
+	for (size_t i = 0; i < 3; i++) {
+		FILE *fp = fopen(cfg_paths[i], "r");
+		if (!fp)
+			continue;
+		char line[128];
+		while (fgets(line, sizeof(line), fp)) {
+			if (strncmp(line, "grip_hand=", 10) == 0 || strncmp(line, "hand_mode=", 10) == 0) {
+				const char *v = line + 10;
+				while (*v == ' ' || *v == '\t')
+					v++;
+				if (strncmp(v, "left", 4) == 0 || *v == '0')
+					g_left_hand_grip = 1;
+				else if (strncmp(v, "right", 5) == 0 || *v == '1')
+					g_left_hand_grip = 0;
+			}
+		}
+		fclose(fp);
+		break;
+	}
+}
+
 int main(int argc, char **argv)
 {
 	const char *prog = strrchr(argv[0], '/');
@@ -520,6 +549,8 @@ int main(int argc, char **argv)
 		if (oneshot >= 0)
 			return oneshot;
 	}
+
+	load_grip_hand_config();
 
 	struct opb_drm drm;
 	if (drm_init(&drm) < 0) {
@@ -610,8 +641,10 @@ int main(int argc, char **argv)
 				} else if (ev.type == EV_SYN && ev.code == SYN_REPORT) {
 					if (slots[i].pending_tap && slots[i].cur_x >= 0 && slots[i].cur_y >= 0) {
 						slots[i].pending_tap = 0;
-						int lx = (PANEL_H - 1) - slots[i].cur_y;
-						int ly = slots[i].cur_x - X_OFFSET;
+						int lx = g_left_hand_grip ? slots[i].cur_y : ((PANEL_H - 1) - slots[i].cur_y);
+						int ly = g_left_hand_grip
+							? ((LAND_H - 1) - (slots[i].cur_x - X_OFFSET))
+							: (slots[i].cur_x - X_OFFSET);
 						if (ly >= 45 && ly <= 215) {
 							if (lx >= 15 && lx <= 395) {
 								selected = 0;
