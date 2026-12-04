@@ -1,9 +1,13 @@
 # OpenPenOS Kernel Configuration Fragment for Youdao X3S (RK3566)
 # Merged on top of rockchip_linux_defconfig
 
-# Dual-boot kexec support (OpenPenBoot -> Stock 4.19 or updated 6.1)
+# Dual-boot kexec support (OpenPenBoot Stage-1 -> OpenPenOS Main 6.1 or Stock 4.19)
 CONFIG_KEXEC=y
 CONFIG_KEXEC_FILE=y
+CONFIG_RELOCATABLE=y
+# CONFIG_RANDOMIZE_BASE is not set
+CONFIG_RD_GZIP=y
+CONFIG_RD_XZ=y
 
 # Persistent crash / boot console logs across reboots (pstore / ramoops)
 CONFIG_PSTORE=y
@@ -60,31 +64,36 @@ CONFIG_SND_SOC_ROCKCHIP_PDM=y
 CONFIG_SND_SOC_RK817=y
 CONFIG_SND_SIMPLE_CARD=y
 
-# Scan Camera (SC031GS 120fps + CSI2-DPHY + RKISP as ordered modules) & NPU (RKNN)
+# Scan Camera (SC031GS 120fps + CSI2-DPHY + RKISP as ordered modules) & built-in NPU/GPU/MPP/RGA
 CONFIG_VIDEO_ROCKCHIP_CIF=m
 CONFIG_VIDEO_ROCKCHIP_ISP=m
 CONFIG_PHY_ROCKCHIP_CSI2_DPHY=m
+CONFIG_ROCKCHIP_RKNPU=y
+CONFIG_DRM_PANFROST=y
+CONFIG_ROCKCHIP_MPP_SERVICE=y
+CONFIG_VIDEO_ROCKCHIP_RGA=y
 # CONFIG_VIDEO_ROCKCHIP_ISPP is not set
 # CONFIG_VIDEO_ROCKCHIP_AIISP is not set
 # CONFIG_VIDEO_ROCKCHIP_VPSS is not set
 # CONFIG_VIDEO_ROCKCHIP_HDMIRX_CLASS is not set
 # CONFIG_VIDEO_ROCKCHIP_HDMIRX is not set
 # CONFIG_VIDEO_SC031GS is not set
-CONFIG_ROCKCHIP_RKNPU=y
 
 # Wireless (RTL8723DS SDIO Wi-Fi & UART H5 Bluetooth)
 CONFIG_CFG80211=y
 CONFIG_CFG80211_WEXT=y
-CONFIG_WL_ROCKCHIP=y
-CONFIG_WIFI_BUILD_MODULE=y
+# CONFIG_MAC80211 is not set
+# CONFIG_WL_ROCKCHIP is not set
 CONFIG_BT=y
 CONFIG_BT_HCIUART=y
 CONFIG_BT_HCIUART_3WIRE=y
 CONFIG_BT_HCIUART_RTL=y
+CONFIG_IPV6=y
 
-# Trim non-existent industrial/desktop hardware so FIT image fits comfortably in 16 MiB boot_b
+# Trim non-existent desktop/server buses while keeping full X3S + USB features (stored on userdisk, no 16 MiB cap)
 # CONFIG_PCI is not set
 # CONFIG_ATA is not set
+# CONFIG_BLK_DEV_NVME is not set
 # CONFIG_ETHERNET is not set
 # CONFIG_CAN is not set
 # CONFIG_MEDIA_DIGITAL_TV_SUPPORT is not set
@@ -92,11 +101,13 @@ CONFIG_BT_HCIUART_RTL=y
 # CONFIG_MEDIA_RADIO_SUPPORT is not set
 # CONFIG_MALI400 is not set
 # CONFIG_MALI_MIDGARD is not set
+# CONFIG_ROCKCHIP_VOP is not set
+# CONFIG_MFD_RK628 is not set
+# CONFIG_MFD_RK630 is not set
 # CONFIG_XFS_FS is not set
 # CONFIG_BTRFS_FS is not set
 # CONFIG_JFS_FS is not set
 # CONFIG_REISERFS_FS is not set
-# CONFIG_NETWORK_FILESYSTEMS is not set
 # CONFIG_ROCKCHIP_INNO_HDMI is not set
 # CONFIG_ROCKCHIP_DW_HDMI is not set
 # CONFIG_ROCKCHIP_DW_HDMI_QP is not set
@@ -104,3 +115,41 @@ CONFIG_BT_HCIUART_RTL=y
 # CONFIG_ROCKCHIP_CDN_DP is not set
 # CONFIG_ROCKCHIP_RGB is not set
 # CONFIG_ROCKCHIP_LVDS is not set
+# CONFIG_CPU_PX30 is not set
+# CONFIG_CPU_RK1808 is not set
+# CONFIG_CPU_RK3328 is not set
+# CONFIG_CPU_RK3399 is not set
+# CONFIG_CPU_RK3528 is not set
+# CONFIG_CPU_RK3538 is not set
+# CONFIG_CPU_RK3562 is not set
+# CONFIG_CPU_RK3576 is not set
+# CONFIG_CPU_RK3588 is not set
+# CONFIG_CPU_RV1126B is not set
+# CONFIG_MTD is not set
+# CONFIG_TOUCHSCREEN_ATMEL_MXT is not set
+# CONFIG_TOUCHSCREEN_GSL3673 is not set
+# CONFIG_TOUCHSCREEN_GT1X is not set
+# CONFIG_TOUCHSCREEN_HYN is not set
+# CONFIG_TOUCHSCREEN_ELAN is not set
+# CONFIG_TOUCHSCREEN_USB_COMPOSITE is not set
+# CONFIG_VIDEO_GC8034 is not set
+# CONFIG_VIDEO_IMX415 is not set
+# CONFIG_VIDEO_IMX464 is not set
+# CONFIG_VIDEO_OS04A10 is not set
+# CONFIG_VIDEO_OV13850 is not set
+# CONFIG_VIDEO_OV13855 is not set
+# CONFIG_VIDEO_OV4689 is not set
+# CONFIG_VIDEO_OV50C40 is not set
+# CONFIG_VIDEO_OV5695 is not set
+# CONFIG_VIDEO_OV7251 is not set
+# CONFIG_VIDEO_SC200AI is not set
+# CONFIG_VIDEO_SC4336 is not set
+# CONFIG_VIDEO_SC450AI is not set
+# CONFIG_VIDEO_SC850SL is not set
+# CONFIG_VIDEO_LT6911UXC is not set
+# CONFIG_VIDEO_LT6911UXE is not set
+# CONFIG_VIDEO_LT7911D is not set
+# CONFIG_VIDEO_TC35874X is not set
+# CONFIG_VIDEO_RK628 is not set
+# CONFIG_VIDEO_RK628_CSI is not set
+# CONFIG_VIDEO_RK628_BT1120 is not set

@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BOARD="${BOARD:-youdao-x3s}"
-ITB_PATH="${ROOT_DIR}/out/${BOARD}/ramboot.itb"
+ITB_PATH="${ITB_PATH:-${ROOT_DIR}/out/${BOARD}/ramboot.itb}"
 PROFILE_ROOT="${ROOT_DIR}/build/ramboot-profiles"
 PROFILE_DIR="${PROFILE_ROOT}/${BOARD}"
 

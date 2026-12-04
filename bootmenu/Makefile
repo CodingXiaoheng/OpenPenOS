@@ -1,4 +1,6 @@
 CC      := aarch64-linux-gnu-gcc
+LD      := aarch64-linux-gnu-ld
+OBJCOPY := aarch64-linux-gnu-objcopy
 STRIP   := aarch64-linux-gnu-strip
 ROOT_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
 LIBFDT_DIR := $(ROOT_DIR)/sources/kernel/scripts/dtc/libfdt
@@ -17,7 +19,14 @@ LIBFDT_SRCS := \
 	$(LIBFDT_DIR)/fdt_empty_tree.c \
 	$(LIBFDT_DIR)/fdt_addresses.c
 
-all: openpenboot openpenos-kexec-stock
+all: openpenboot openpenos-kexec-stock zglue.bin
+
+zglue.bin: zglue_head.S zglue_lz4.c zglue.lds
+	$(CC) -c -o zglue_head.o zglue_head.S
+	$(CC) -Os -ffreestanding -fno-builtin -fno-stack-protector -mstrict-align -mgeneral-regs-only -fPIC -c -o zglue_lz4.o zglue_lz4.c
+	$(LD) -T zglue.lds -nostdlib -o zglue.elf zglue_head.o zglue_lz4.o
+	$(OBJCOPY) -O binary zglue.elf zglue.bin
+	rm -f zglue_head.o zglue_lz4.o zglue.elf
 
 $(HDR_DIR)/drm/drm.h:
 	$(MAKE) -C $(ROOT_DIR)/sources/kernel O=$(ROOT_DIR)/build/kernel-youdao-x3s \
@@ -32,4 +41,4 @@ openpenos-kexec-stock: $(HDR_DIR)/drm/drm.h kexec_stock_main.c kexec_stock.c tra
 	$(STRIP) $@
 
 clean:
-	rm -f openpenos-kexec-stock openpenboot
+	rm -f openpenos-kexec-stock openpenboot zglue.bin zglue.elf zglue_head.o zglue_lz4.o

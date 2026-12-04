@@ -22,8 +22,8 @@ ramboot: bootmenu
 	BOARD=$(BOARD) ./tools/build-initramfs.sh
 	BOARD=$(BOARD) ./tools/pack-ramboot.sh
 
-boot_b: ramboot
-	BOARD=$(BOARD) ./tools/pack-boot-b.sh
+boot_b: bootmenu
+	BOARD=$(BOARD) JOBS=$(JOBS) ./tools/pack-boot-b.sh
 
 rootfs:
 	./rootfs/build-debian-rootfs.sh

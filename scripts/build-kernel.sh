@@ -51,9 +51,11 @@ KREL="$(make -s -C "${KERNEL_SRC}" O="${BUILD_DIR}" kernelrelease)"
 for drv_dir in "${ROOT_DIR}/drivers/touchscreen" "${ROOT_DIR}/drivers/camera"; do
     if [ -f "${drv_dir}/Makefile" ]; then
         echo "[kernel] Building out-of-tree driver $(basename "${drv_dir}")..."
+        make -C "${drv_dir}" KDIR="${BUILD_DIR}" clean >/dev/null 2>&1 || true
         make -C "${drv_dir}" KDIR="${BUILD_DIR}" -j"${JOBS}"
         make -C "${BUILD_DIR}" M="${drv_dir}" \
             INSTALL_MOD_PATH="${OUT_DIR}/modules" INSTALL_MOD_STRIP=1 modules_install >/dev/null
+        make -C "${drv_dir}" KDIR="${BUILD_DIR}" clean >/dev/null 2>&1 || true
     fi
 done
 

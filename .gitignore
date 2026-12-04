@@ -19,9 +19,11 @@
 Module.symvers
 modules.order
 
-# Compiled userspace binaries
+# Compiled userspace & bare-metal binaries
 /bootmenu/openpenboot
 /bootmenu/openpenos-kexec-stock
+/bootmenu/zglue.bin
+/bootmenu/zglue.elf
 
 # Editor / OS temporaries
 *.swp

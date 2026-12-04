@@ -497,6 +497,9 @@ int main(int argc, char **argv)
 		if (strcmp(argv[i], "--kexec-stock") == 0) {
 			int dry = (i + 1 < argc && strcmp(argv[i + 1], "--dry-run") == 0);
 			return openpen_kexec_to_stock(NULL, dry) == 0 ? 0 : 1;
+		} else if (strcmp(argv[i], "--kexec-openpenos") == 0) {
+			int dry = (i + 1 < argc && strcmp(argv[i + 1], "--dry-run") == 0);
+			return openpen_kexec_to_openpenos(NULL, dry) == 0 ? 0 : 1;
 		} else if (strcmp(argv[i], "--timeout") == 0 && i + 1 < argc) {
 			timeout_sec = atoi(argv[++i]);
 		} else if (strcmp(argv[i], "--demo") == 0) {
@@ -622,8 +625,8 @@ int main(int argc, char **argv)
 	usleep(150000);
 
 	close_input_devices(slots, num_slots);
-	/* Blank CRTC before kexec to stop VOP2 DMA; keep splash visible when entering OpenPenOS */
-	drm_cleanup(&drm, (!demo_mode && selected == 1) ? 1 : 0);
+	/* Blank CRTC before kexec handoff to stop VOP2 AXI DMA cleanly */
+	drm_cleanup(&drm, !demo_mode ? 1 : 0);
 
 	if (demo_mode) {
 		printf("SELECTED=%s\n", selected == 0 ? "openpenos" : "stock");

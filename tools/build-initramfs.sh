@@ -56,6 +56,10 @@ cat > "${WORK}/etc/group" << 'EOF'
 root:x:0:
 EOF
 
+# Precomputed 32-byte libavb_ab AvbABData marking slot_b=(15,0,1) & slot_a=(14,0,1) (CRC32=0x8a39d0c1)
+python3 -c "import sys; open(sys.argv[1],'wb').write(bytes.fromhex('00414230010000000e0001000f0001000100000000000000000000008a39d0c1'))" \
+    "${WORK}/etc/ab_slot_b_good.bin"
+
 cat > "${WORK}/init" << 'EOF'
 #!/bin/sh
 export PATH=/usr/bin:/sbin:/bin
@@ -147,8 +151,21 @@ if ! mount -t ext4 -o rw,relatime "${USERDISK_DEV}" /mnt/userdisk; then
     start_fallback_adb
 fi
 
-# Persist early 6.1 kernel dmesg onto userdisk immediately
+# Persist early 6.1 kernel dmesg + previous boot pstore logs onto userdisk immediately
 dmesg > /mnt/userdisk/.openpenos_early_kmsg.log 2>&1 || true
+if ls /sys/fs/pstore/* >/dev/null 2>&1; then
+    mkdir -p /mnt/userdisk/.openpenos_prev_pstore
+    rm -f /mnt/userdisk/.openpenos_prev_pstore/* 2>/dev/null || true
+    cp -f /sys/fs/pstore/* /mnt/userdisk/.openpenos_prev_pstore/ 2>/dev/null || true
+fi
+
+# Mark slot_b successful_boot=1 in misc (/dev/mmcblk1p5 @ 2048) once booted from eMMC slot_b
+if grep -q "slot_suffix=_b" /proc/cmdline && grep -q "^PARTNAME=misc$" /sys/class/block/mmcblk1p5/uevent 2>/dev/null; then
+    if ! dd if=/dev/mmcblk1p5 bs=1 skip=2048 count=32 2>/dev/null | cmp -s - /etc/ab_slot_b_good.bin; then
+        dd if=/etc/ab_slot_b_good.bin of=/dev/mmcblk1p5 bs=1 seek=2048 count=32 conv=notrunc 2>/dev/null || true
+        log_msg "Marked slot_b successful_boot=1 in /dev/mmcblk1p5 (misc)"
+    fi
+fi
 sync
 
 if grep -q "openpenos.rescue=1" /proc/cmdline; then
