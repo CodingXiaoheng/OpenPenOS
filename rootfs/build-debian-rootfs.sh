@@ -29,7 +29,7 @@ cleanup_mounts() {
 }
 trap cleanup_mounts EXIT
 
-PKGS="systemd,systemd-sysv,udev,dbus,kmod,procps,iproute2,iputils-ping,openssh-server,alsa-utils,i2c-tools,evtest,v4l-utils,libdrm-tests,iw,wpasupplicant,bluez,rfkill,less,nano,ca-certificates,weston,seatd,libseat1,libcairo2,libpangocairo-1.0-0,libpng16-16,libjpeg62-turbo,libcurl4,libsqlite3-0,fonts-wqy-microhei"
+PKGS="systemd,systemd-sysv,udev,dbus,kmod,procps,iproute2,iputils-ping,openssh-server,alsa-utils,i2c-tools,evtest,v4l-utils,libdrm-tests,iw,wpasupplicant,wireless-regdb,bluez,rfkill,less,nano,ca-certificates,weston,seatd,libseat1,libcairo2,libpangocairo-1.0-0,libpng16-16,libjpeg62-turbo,libcurl4,libsqlite3-0,fonts-wqy-microhei"
 
 if [ ! -x "${STAGE_DIR}/bin/bash" ]; then
     rm -rf "${STAGE_DIR}"
@@ -372,7 +372,94 @@ RestartSec=1
 WantedBy=multi-user.target
 EOF
 
-# 5. Install OpenFalcon clean-room MiniApp runtime if built
+# 5. Wi-Fi (RTL8723DS wlan0) supplicant, DHCP, and DNS lease sync
+mkdir -p "${STAGE_DIR}/etc/systemd/network"
+if [ ! -f "${STAGE_DIR}/userdata/cfg/wpa_supplicant.conf" ]; then
+cat > "${STAGE_DIR}/userdata/cfg/wpa_supplicant.conf" << 'EOF'
+ctrl_interface=DIR=/run/wpa_supplicant GROUP=root
+update_config=1
+country=CN
+p2p_disabled=1
+EOF
+chmod 0600 "${STAGE_DIR}/userdata/cfg/wpa_supplicant.conf"
+fi
+
+cat > "${STAGE_DIR}/etc/systemd/network/20-wlan0.network" << 'EOF'
+[Match]
+Name=wlan0
+
+[Network]
+DHCP=ipv4
+IgnoreCarrierLoss=3s
+
+[DHCPv4]
+UseDNS=yes
+UseRoutes=yes
+RouteMetric=100
+EOF
+
+cat > "${STAGE_DIR}/etc/systemd/system/openpenos-wifi.service" << 'EOF'
+[Unit]
+Description=OpenPenOS RTL8723DS Wi-Fi Supplicant (wlan0)
+After=openpenos-hw-init.service systemd-modules-load.service
+Wants=systemd-networkd.service
+
+[Service]
+Type=simple
+ExecStartPre=/bin/sh -c "for i in $(seq 1 50); do [ -d /sys/class/net/wlan0 ] && break; sleep 0.1; done; /usr/sbin/rfkill unblock wlan || true; /usr/sbin/ip link set wlan0 up"
+ExecStart=/usr/sbin/wpa_supplicant -i wlan0 -D nl80211,wext -c /userdata/cfg/wpa_supplicant.conf
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+cat > "${STAGE_DIR}/usr/local/sbin/openpenos-dns-sync.sh" << 'EOF'
+#!/bin/sh
+TMP="/run/resolv.conf.openpenos"
+{
+    echo "# Managed by OpenPenOS DHCP DNS Sync"
+    for f in /run/systemd/netif/leases/*; do
+        [ -f "$f" ] || continue
+        sed -n "s/^DNS=//p" "$f" | tr " " "\n" | while read -r ns; do
+            [ -n "$ns" ] && echo "nameserver $ns"
+        done
+    done
+    echo "nameserver 223.5.5.5"
+    echo "nameserver 119.29.29.29"
+} | awk '!seen[$0]++' > "$TMP" && mv -f "$TMP" /etc/resolv.conf
+EOF
+chmod 0755 "${STAGE_DIR}/usr/local/sbin/openpenos-dns-sync.sh"
+
+cat > "${STAGE_DIR}/etc/resolv.conf" << 'EOF'
+# Managed by OpenPenOS DHCP DNS Sync
+nameserver 223.5.5.5
+nameserver 119.29.29.29
+EOF
+
+cat > "${STAGE_DIR}/etc/systemd/system/openpenos-dns-sync.service" << 'EOF'
+[Unit]
+Description=Sync systemd-networkd DHCP DNS leases to /etc/resolv.conf
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/openpenos-dns-sync.sh
+EOF
+
+cat > "${STAGE_DIR}/etc/systemd/system/openpenos-dns-sync.path" << 'EOF'
+[Unit]
+Description=Watch systemd-networkd DHCP leases for DNS changes
+
+[Path]
+PathChanged=/run/systemd/netif/leases
+Unit=openpenos-dns-sync.service
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# 6. Install OpenFalcon clean-room MiniApp runtime if built
 if [ -x "${ROOT_DIR}/openfalcon/build/aarch64/miniapp" ]; then
     make -C "${ROOT_DIR}/openfalcon" CROSS_COMPILE=aarch64-linux-gnu- SYSROOT="${ROOT_DIR}/build/bookworm-sysroot" DESTDIR="${STAGE_DIR}" install
 fi
@@ -380,11 +467,12 @@ fi
 cat > "${STAGE_DIR}/etc/systemd/system/openpenos-miniapp.service" << 'EOF'
 [Unit]
 Description=OpenFalcon Pure-Black MiniApp Runtime & Home Launcher
-After=openpenos-weston.service openpenos-hw-init.service
+After=openpenos-weston.service openpenos-hw-init.service openpenos-wifi.service
 Requires=openpenos-weston.service
 
 [Service]
 Type=simple
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Environment=XDG_RUNTIME_DIR=/run/weston
 Environment=WAYLAND_DISPLAY=wayland-0
 Environment=TZ=Asia/Shanghai
@@ -397,7 +485,16 @@ RestartSec=1
 WantedBy=multi-user.target
 EOF
 
-mkdir -p "${STAGE_DIR}/etc/systemd/system/sysinit.target.wants"
+mkdir -p "${STAGE_DIR}/etc/systemd/system/sysinit.target.wants" "${STAGE_DIR}/etc/systemd/system/sockets.target.wants"
+rm -f "${STAGE_DIR}/etc/systemd/system/multi-user.target.wants/wpa_supplicant.service"
+ln -sf /lib/systemd/system/systemd-networkd.service \
+    "${STAGE_DIR}/etc/systemd/system/multi-user.target.wants/systemd-networkd.service"
+ln -sf /lib/systemd/system/systemd-networkd.socket \
+    "${STAGE_DIR}/etc/systemd/system/sockets.target.wants/systemd-networkd.socket"
+ln -sf /etc/systemd/system/openpenos-wifi.service \
+    "${STAGE_DIR}/etc/systemd/system/multi-user.target.wants/openpenos-wifi.service"
+ln -sf /etc/systemd/system/openpenos-dns-sync.path \
+    "${STAGE_DIR}/etc/systemd/system/multi-user.target.wants/openpenos-dns-sync.path"
 ln -sf /etc/systemd/system/openpenos-usb-gadget.service \
     "${STAGE_DIR}/etc/systemd/system/sysinit.target.wants/openpenos-usb-gadget.service"
 ln -sf /etc/systemd/system/openpenos-hw-init.service \
