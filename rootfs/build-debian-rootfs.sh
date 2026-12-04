@@ -29,7 +29,7 @@ cleanup_mounts() {
 }
 trap cleanup_mounts EXIT
 
-PKGS="systemd,systemd-sysv,udev,dbus,kmod,procps,iproute2,iputils-ping,openssh-server,alsa-utils,i2c-tools,evtest,v4l-utils,libdrm-tests,iw,wpasupplicant,wireless-regdb,bluez,rfkill,less,nano,ca-certificates,weston,seatd,libseat1,libcairo2,libpangocairo-1.0-0,libpng16-16,libjpeg62-turbo,libcurl4,libsqlite3-0,fonts-wqy-microhei"
+PKGS="systemd,systemd-sysv,systemd-timesyncd,udev,dbus,kmod,procps,iproute2,iputils-ping,openssh-server,alsa-utils,i2c-tools,evtest,v4l-utils,libdrm-tests,iw,wpasupplicant,wireless-regdb,bluez,rfkill,less,nano,ca-certificates,weston,seatd,libseat1,libcairo2,libpangocairo-1.0-0,libpng16-16,libjpeg62-turbo,libcurl4,libsqlite3-0,fonts-wqy-microhei"
 
 if [ ! -x "${STAGE_DIR}/bin/bash" ]; then
     rm -rf "${STAGE_DIR}"
@@ -48,6 +48,13 @@ cleanup_mounts
 
 echo "[rootfs] Applying OpenPenOS embedded configurations..."
 echo "openpenos" > "${STAGE_DIR}/etc/hostname"
+ln -sfn ../usr/share/zoneinfo/Asia/Shanghai "${STAGE_DIR}/etc/localtime"
+echo "Asia/Shanghai" > "${STAGE_DIR}/etc/timezone"
+cat > "${STAGE_DIR}/etc/adjtime" << 'EOF'
+0.0 0 0.0
+0
+LOCAL
+EOF
 cat > "${STAGE_DIR}/etc/hosts" << 'EOF'
 127.0.0.1 localhost openpenos
 ::1       localhost ip6-localhost ip6-loopback
@@ -247,6 +254,9 @@ cat > "${STAGE_DIR}/usr/local/sbin/openpenos-hw-init.sh" << 'EOF'
 #!/bin/sh
 set -eu
 
+# 0. Sync system UTC epoch from RK817 local-time (CST) RTC shared with stock firmware
+/sbin/hwclock --hctosys --localtime >/dev/null 2>&1 || true
+
 # 1. Configure RK817 Speaker + Dual PDM Mic routing
 amixer -c 0 sset 'Playback Path' 'SPK' >/dev/null 2>&1 || true
 amixer -c 0 sset 'DAC' 215 >/dev/null 2>&1 || true
@@ -328,11 +338,70 @@ mkdir -p "${STAGE_DIR}/userdisk/miniapp/data/mini_app/pkg" \
          "${STAGE_DIR}/userdisk/pstore" \
          "${STAGE_DIR}/userdisk/loli/datas" \
          "${STAGE_DIR}/userdata/cfg" \
+         "${STAGE_DIR}/userdata/pstore" \
          "${STAGE_DIR}/userdata/applog" \
          "${STAGE_DIR}/etc/miniapp/resources" \
          "${STAGE_DIR}/etc/systemd/logind.conf.d" \
-         "${STAGE_DIR}/etc/xdg/weston"
+         "${STAGE_DIR}/etc/xdg/weston" \
+         "${STAGE_DIR}/usr/local/bin"
 ln -sfn userdata "${STAGE_DIR}/data"
+
+cat > "${STAGE_DIR}/usr/local/bin/load_sys_cfg" << 'EOF'
+#!/bin/sh
+[ -n "${1:-}" ] || exit 1
+CFG="/userdata/cfg/sys_config.conf"
+[ -r "$CFG" ] || exit 1
+awk -F= -v k="$1" '$1 == k { sub(/^[^=]*=/, ""); print; exit }' "$CFG"
+EOF
+chmod 0755 "${STAGE_DIR}/usr/local/bin/load_sys_cfg"
+
+cat > "${STAGE_DIR}/usr/local/bin/save_sys_cfg" << 'EOF'
+#!/bin/sh
+KEY="${1:-}"
+shift || true
+VAL="$*"
+[ -n "$KEY" ] && [ -n "$VAL" ] || exit 1
+CFG="/userdata/cfg/sys_config.conf"
+mkdir -p /userdata/cfg
+TMP="${CFG}.tmp.$$"
+if [ -r "$CFG" ]; then
+    awk -F= -v k="$KEY" -v v="$VAL" '
+        BEGIN { found = 0 }
+        $1 == k { print k "=" v; found = 1; next }
+        { print }
+        END { if (!found) print k "=" v }
+    ' "$CFG" > "$TMP"
+else
+    printf "%s=%s\n" "$KEY" "$VAL" > "$TMP"
+fi
+chmod 0644 "$TMP"
+mv -f "$TMP" "$CFG"
+EOF
+chmod 0755 "${STAGE_DIR}/usr/local/bin/save_sys_cfg"
+
+cat > "${STAGE_DIR}/usr/local/bin/iwgetid" << 'EOF'
+#!/bin/sh
+IFACE="wlan0"
+RAW=0
+for arg in "$@"; do
+    case "$arg" in
+        -r|--raw) RAW=1 ;;
+        -*) ;;
+        *) IFACE="$arg" ;;
+    esac
+done
+SSID="$(wpa_cli -i "$IFACE" status 2>/dev/null | sed -n 's/^ssid=//p' | head -n 1)"
+if [ -z "$SSID" ]; then
+    SSID="$(iw dev "$IFACE" link 2>/dev/null | sed -n 's/^[[:space:]]*SSID: //p' | head -n 1)"
+fi
+[ -n "$SSID" ] || exit 1
+if [ "$RAW" -eq 1 ]; then
+    printf "%s\n" "$SSID"
+else
+    printf "%s     ESSID:\"%s\"\n" "$IFACE" "$SSID"
+fi
+EOF
+chmod 0755 "${STAGE_DIR}/usr/local/bin/iwgetid"
 
 cat > "${STAGE_DIR}/etc/systemd/logind.conf.d/10-openpenos.conf" << 'EOF'
 [Login]
@@ -420,10 +489,14 @@ cat > "${STAGE_DIR}/usr/local/sbin/openpenos-dns-sync.sh" << 'EOF'
 TMP="/run/resolv.conf.openpenos"
 {
     echo "# Managed by OpenPenOS DHCP DNS Sync"
+    echo "options timeout:1 attempts:1"
     for f in /run/systemd/netif/leases/*; do
         [ -f "$f" ] || continue
         sed -n "s/^DNS=//p" "$f" | tr " " "\n" | while read -r ns; do
-            [ -n "$ns" ] && echo "nameserver $ns"
+            case "$ns" in
+                ""|*.0|*.255|0.*|127.*) continue ;;
+                *) echo "nameserver $ns" ;;
+            esac
         done
     done
     echo "nameserver 223.5.5.5"
@@ -434,6 +507,7 @@ chmod 0755 "${STAGE_DIR}/usr/local/sbin/openpenos-dns-sync.sh"
 
 cat > "${STAGE_DIR}/etc/resolv.conf" << 'EOF'
 # Managed by OpenPenOS DHCP DNS Sync
+options timeout:1 attempts:1
 nameserver 223.5.5.5
 nameserver 119.29.29.29
 EOF
