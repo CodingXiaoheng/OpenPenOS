@@ -1,0 +1,12 @@
+diff --git a/drivers/usb/gadget/udc/core.c b/drivers/usb/gadget/udc/core.c
+index 82fbcae02..d2ec5534e 100644
+--- a/drivers/usb/gadget/udc/core.c
++++ b/drivers/usb/gadget/udc/core.c
+@@ -1686,6 +1686,7 @@ static void gadget_unbind_driver(struct device *dev)
+ 	udc->driver = NULL;
+ 	mutex_unlock(&udc_lock);
+ 
++	usb_gadget_set_state(gadget, USB_STATE_NOTATTACHED);
+ 	kobject_uevent(&udc->dev.kobj, KOBJ_CHANGE);
+ }
+ 

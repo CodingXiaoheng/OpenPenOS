@@ -1,0 +1,127 @@
+diff --git a/drivers/mfd/rk808.c b/drivers/mfd/rk808.c
+index 6b11664ad..0cab80ebd 100644
+--- a/drivers/mfd/rk808.c
++++ b/drivers/mfd/rk808.c
+@@ -925,6 +925,7 @@ static int rk805_device_shutdown_prepare(struct sys_off_data *data)
+ static int rk817_shutdown_prepare(struct sys_off_data *data)
+ {
+ 	int ret = 0;
++	unsigned int value;
+ 	struct rk808 *rk808 = data->cb_data;
+ 
+ 	/* close rtc int when power off */
+@@ -935,32 +936,23 @@ static int rk817_shutdown_prepare(struct sys_off_data *data)
+ 			   RK817_RTC_INT_REG,
+ 			   (0x3 << 2), (0x0 << 2));
+ 
+-	if (rk808->pins && rk808->pins->p && rk808->pins->power_off) {
+-		ret = regmap_update_bits(rk808->regmap,
+-					 RK817_SYS_CFG(3),
+-					 RK817_SLPPIN_FUNC_MSK,
+-					 SLPPIN_NULL_FUN);
+-		if (ret)
+-			pr_err("shutdown: config SLPPIN_NULL_FUN error!\n");
++	ret = regmap_update_bits(rk808->regmap,
++				 RK817_SYS_CFG(3),
++				 RK817_SLPPIN_FUNC_MSK | RK817_SLPPOL_MSK,
++				 SLPPIN_NULL_FUN | RK817_SLPPOL_H);
++	if (ret)
++		pr_err("shutdown: config SLPPIN_NULL_FUN/SLPPOL_H error!\n");
+ 
+-		ret = regmap_update_bits(rk808->regmap,
+-					 RK817_SYS_CFG(3),
+-					 RK817_SLPPOL_MSK,
+-					 RK817_SLPPOL_H);
+-		if (ret)
+-			pr_err("shutdown: config RK817_SLPPOL_H error!\n");
++	/* RK817 datasheet requires an intervening read + 2ms delay between 0xf4 writes */
++	regmap_read(rk808->regmap, RK817_SYS_STS, &value);
++	mdelay(2);
+ 
++	if (rk808->pins && rk808->pins->p && rk808->pins->power_off) {
+ 		ret = pinctrl_select_state(rk808->pins->p,
+ 					   rk808->pins->power_off);
+ 		if (ret)
+ 			pr_info("%s:failed to activate pwroff state\n",
+ 				__func__);
+-		ret = regmap_update_bits(rk808->regmap,
+-					 RK817_SYS_CFG(3),
+-					 RK817_SLPPIN_FUNC_MSK,
+-					 SLPPIN_DN_FUN);
+-		if (ret)
+-			pr_err("shutdown: config SLPPIN_DN_FUN error!\n");
+ 	}
+ 
+ 	/* pmic sleep shutdown function */
+@@ -969,8 +961,13 @@ static int rk817_shutdown_prepare(struct sys_off_data *data)
+ 				 RK817_SLPPIN_FUNC_MSK, SLPPIN_DN_FUN);
+ 	if (ret)
+ 		dev_err(&rk808_i2c_client->dev, "Failed to shutdown device!\n");
+-	/* pmic need the SCL clock to synchronize register */
++
++	/* pmic needs SCL clock + 2ms to synchronize register */
++	regmap_read(rk808->regmap, RK817_SYS_STS, &value);
+ 	mdelay(2);
++	if (!regmap_read(rk808->regmap, RK817_SYS_CFG(3), &value))
++		dev_info(&rk808->i2c->dev,
++			 "rk817_shutdown_prepare: sys_cfg3=0x%02x\n", value);
+ 	return ret;
+ }
+ 
+@@ -1282,6 +1279,43 @@ static void rk817_of_property_prepare(struct rk808 *rk808, struct device *dev)
+ 		dev_err(dev, "failed to register reboot nb\n");
+ }
+ 
++static int rk808_pinctrl_init(struct rk808 *rk808, struct device *dev)
++{
++	rk808->pins = devm_kzalloc(dev, sizeof(*rk808->pins), GFP_KERNEL);
++	if (!rk808->pins)
++		return -ENOMEM;
++
++	rk808->pins->p = devm_pinctrl_get(dev);
++	if (IS_ERR(rk808->pins->p)) {
++		int err = PTR_ERR(rk808->pins->p);
++
++		rk808->pins->p = NULL;
++		if (err == -EPROBE_DEFER)
++			return err;
++		dev_warn(dev, "no pinctrl handle: %d\n", err);
++		return 0;
++	}
++
++	rk808->pins->power_off = pinctrl_lookup_state(rk808->pins->p,
++						      "pmic-power-off");
++	if (IS_ERR(rk808->pins->power_off)) {
++		rk808->pins->power_off = NULL;
++		dev_warn(dev, "no power-off pinctrl state\n");
++	}
++
++	rk808->pins->sleep = pinctrl_lookup_state(rk808->pins->p,
++						  "pmic-sleep");
++	if (IS_ERR(rk808->pins->sleep))
++		rk808->pins->sleep = NULL;
++
++	rk808->pins->reset = pinctrl_lookup_state(rk808->pins->p,
++						  "pmic-reset");
++	if (IS_ERR(rk808->pins->reset))
++		rk808->pins->reset = NULL;
++
++	return 0;
++}
++
+ static struct kobject *rk8xx_kobj;
+ static struct device_attribute rk8xx_attrs =
+ 		__ATTR(rk8xx_dbg, 0200, NULL, rk8xx_dbg_store);
+@@ -1502,6 +1536,12 @@ static int rk808_probe(struct i2c_client *client,
+ 		}
+ 	}
+ 
++	if (rk808->variant == RK809_ID || rk808->variant == RK817_ID) {
++		ret = rk808_pinctrl_init(rk808, &client->dev);
++		if (ret)
++			return ret;
++	}
++
+ 	ret = regmap_add_irq_chip(rk808->regmap, client->irq,
+ 				  IRQF_ONESHOT | IRQF_SHARED, -1,
+ 				  rk808->regmap_irq_chip, &rk808->irq_data);

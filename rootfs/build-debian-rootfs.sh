@@ -102,7 +102,16 @@ chmod 0755 "${STAGE_DIR}/opt/openpenos/adbd/adbd"
 
 cat > "${STAGE_DIR}/usr/local/sbin/openpenos-usb-gadget.sh" << 'EOF'
 #!/bin/sh
-set -eu
+set -u
+
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+WAKE=0
+RUNNING=1
+SLEEP_PID=""
+
+trap 'WAKE=1' USR1
+trap 'RUNNING=0; [ -n "${SLEEP_PID}" ] && kill "${SLEEP_PID}" 2>/dev/null || true' TERM INT
 
 log_kmsg() {
     echo "<6>[openpenos-usb] $*" > /dev/kmsg 2>/dev/null || true
@@ -114,7 +123,9 @@ if grep -q "androidboot.serialno=" /proc/cmdline 2>/dev/null; then
     SERIAL="$(sed -n 's/.*androidboot.serialno=\([^ ]*\).*/\1/p' /proc/cmdline)"
 fi
 
-mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config
+mountpoint -q /sys/kernel/config 2>/dev/null || mount -t configfs none /sys/kernel/config 2>/dev/null || true
+mountpoint -q /sys/kernel/debug 2>/dev/null || mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null || true
+
 G="/sys/kernel/config/usb_gadget/rockchip"
 
 if [ ! -d "${G}" ]; then
@@ -130,64 +141,175 @@ if [ ! -d "${G}" ]; then
     echo "adb" > "${G}/configs/b.1/strings/0x409/configuration"
 
     # Microsoft OS Descriptors for driverless WinUSB binding on Windows
-    echo 1 > "${G}/os_desc/use" 2>/dev/null || true
     echo 0x1 > "${G}/os_desc/b_vendor_code" 2>/dev/null || true
     echo "MSFT100" > "${G}/os_desc/qw_sign" 2>/dev/null || true
+    echo 1 > "${G}/os_desc/use" 2>/dev/null || true
     ln -sf "${G}/configs/b.1" "${G}/os_desc/b.1" 2>/dev/null || true
 
     ln -sf "${G}/functions/ffs.adb" "${G}/configs/b.1/ffs.adb"
 fi
 
 mkdir -p /dev/usb-ffs/adb
-mountpoint -q /dev/usb-ffs/adb || mount -t functionfs adb /dev/usb-ffs/adb
+mountpoint -q /dev/usb-ffs/adb 2>/dev/null || mount -t functionfs adb /dev/usb-ffs/adb
 
-# Launch unauthenticated root adbd and wait for FunctionFS ep1 descriptor write BEFORE UDC bind
-LD_LIBRARY_PATH=/opt/openpenos/adbd /opt/openpenos/adbd/adbd &
-ADBD_PID="$!"
+ADBD_PID=""
+ensure_adbd() {
+    if [ -n "${ADBD_PID}" ] && kill -0 "${ADBD_PID}" 2>/dev/null; then
+        return 0
+    fi
+    EXISTING_PID="$(pgrep -x adbd 2>/dev/null | head -n 1 || true)"
+    if [ -n "${EXISTING_PID}" ]; then
+        ADBD_PID="${EXISTING_PID}"
+        return 0
+    fi
+    LD_LIBRARY_PATH=/opt/openpenos/adbd /opt/openpenos/adbd/adbd >/tmp/adbd.log 2>&1 &
+    ADBD_PID="$!"
+    log_kmsg "Started adbd (pid=${ADBD_PID})"
+}
 
-for _ in $(seq 1 50); do
-    [ -e /dev/usb-ffs/adb/ep1 ] && break
-    sleep 0.1
-done
+ffs_endpoints_ready() {
+    [ -e /dev/usb-ffs/adb/ep1 ] || return 1
+    for link in "${G}/configs/b.1/"*; do
+        [ -L "${link}" ] || continue
+        target="$(readlink "${link}" 2>/dev/null || true)"
+        name="${target##*/}"
+        case "${name}" in
+            ffs.*)
+                fn="${name#ffs.}"
+                [ -e "/dev/usb-ffs/${fn}/ep1" ] || return 1
+                ;;
+        esac
+    done
+    return 0
+}
 
-UDC=""
-for _ in $(seq 1 50); do
-    UDC="$(ls /sys/class/udc 2>/dev/null | head -n 1 || true)"
-    [ -n "${UDC}" ] && break
-    sleep 0.1
-done
+find_udc() {
+    ls /sys/class/udc 2>/dev/null | head -n 1 || true
+}
 
-if [ -n "${UDC}" ]; then
+bind_udc() {
+    UDC=""
+    for _ in $(seq 1 50); do
+        UDC="$(find_udc)"
+        [ -n "${UDC}" ] && break
+        sleep 0.1
+    done
+    if [ -z "${UDC}" ]; then
+        log_kmsg "ERROR: No UDC found in /sys/class/udc!"
+        return 1
+    fi
+
+    for _ in $(seq 1 50); do
+        ffs_endpoints_ready && break
+        sleep 0.1
+    done
+    if ! ffs_endpoints_ready; then
+        log_kmsg "WARN: FunctionFS endpoints not ready before UDC bind"
+        return 1
+    fi
+
+    # Allow user-space daemon to finish opening ep1/ep2 after ep0 descriptor write
+    sleep 0.15
+
+    [ -w "/sys/bus/platform/devices/${UDC}/power/control" ] && \
+        echo on > "/sys/bus/platform/devices/${UDC}/power/control" 2>/dev/null || true
+    [ -w "/sys/kernel/debug/usb/${UDC}/mode" ] && \
+        echo device > "/sys/kernel/debug/usb/${UDC}/mode" 2>/dev/null || true
+
     echo "" > "${G}/UDC" 2>/dev/null || true
-    echo "${UDC}" > "${G}/UDC"
+    if ! echo "${UDC}" > "${G}/UDC" 2>/tmp/udc_bind.err; then
+        echo 0 > "${G}/os_desc/use" 2>/dev/null || true
+        rm -f "${G}/os_desc/b.1" 2>/dev/null || true
+        if ! echo "${UDC}" > "${G}/UDC" 2>>/tmp/udc_bind.err; then
+            log_kmsg "ERROR: Failed to bind gadget to UDC=${UDC}"
+            return 1
+        fi
+    fi
     echo connect > "/sys/class/udc/${UDC}/soft_connect" 2>/dev/null || true
-    log_kmsg "ADB gadget bound to UDC=${UDC} (adbd pid=${ADBD_PID})"
-else
-    log_kmsg "ERROR: No UDC found in /sys/class/udc!"
+    log_kmsg "Bound gadget to UDC=${UDC} (adbd pid=${ADBD_PID:-none})"
+    return 0
+}
+
+is_pc_host_attached() {
+    for ext in /sys/class/extcon/*/state; do
+        [ -r "${ext}" ] || continue
+        if grep -Eq '(^|[[:space:]])(SDP|CDP)=1([[:space:]]|$)' "${ext}" 2>/dev/null; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+ensure_adbd
+bind_udc || true
+
+# Write post-boot hardware verification report onto userdisk (never auto-reboot)
+if [ -d /mnt/userdisk ]; then
+    {
+        echo "=== OpenPenOS Stage-1 Boot Report ($(date -Is 2>/dev/null || true)) ==="
+        uname -a
+        echo "--- UDC ---"
+        ls -la /sys/class/udc 2>&1 || true
+        echo "--- DRM ---"
+        ls -la /sys/class/drm /dev/dri 2>&1 || true
+        echo "--- INPUT ---"
+        cat /proc/bus/input/devices 2>&1 || true
+        echo "--- ALSA ---"
+        cat /proc/asound/cards 2>&1 || true
+        echo "--- LEDS & BACKLIGHT ---"
+        ls -la /sys/class/leds /sys/class/backlight 2>&1 || true
+        echo "--- V4L2 ---"
+        ls -la /dev/video* /dev/media* /dev/v4l-subdev* 2>&1 || true
+        echo "--- DMESG TAIL ---"
+        dmesg | tail -n 80 2>&1 || true
+    } > /mnt/userdisk/.openpenos_boot_report.txt 2>&1 || true
+    sync
 fi
 
-# Write post-boot hardware verification report onto userdisk
-{
-    echo "=== OpenPenOS Stage-1 Boot Report ($(date -Is 2>/dev/null || true)) ==="
-    uname -a
-    echo "--- UDC ---"
-    ls -la /sys/class/udc 2>&1 || true
-    echo "--- DRM ---"
-    ls -la /sys/class/drm /dev/dri 2>&1 || true
-    echo "--- INPUT ---"
-    cat /proc/bus/input/devices 2>&1 || true
-    echo "--- ALSA ---"
-    cat /proc/asound/cards 2>&1 || true
-    echo "--- LEDS & BACKLIGHT ---"
-    ls -la /sys/class/leds /sys/class/backlight 2>&1 || true
-    echo "--- V4L2 ---"
-    ls -la /dev/video* /dev/media* /dev/v4l-subdev* 2>&1 || true
-    echo "--- DMESG TAIL ---"
-    dmesg | tail -n 80 2>&1 || true
-} > /mnt/userdisk/.openpenos_boot_report.txt 2>&1 || true
-sync
+WAKE=0
 
-wait "${ADBD_PID}"
+while [ "${RUNNING}" -eq 1 ]; do
+    ensure_adbd
+
+    CUR_UDC="$(cat "${G}/UDC" 2>/dev/null || true)"
+    if [ -z "${CUR_UDC}" ]; then
+        WAKE=0
+        bind_udc || true
+    elif [ "${WAKE}" -eq 1 ]; then
+        WAKE=0
+        UDC="$(find_udc)"
+        if [ -n "${UDC}" ] && is_pc_host_attached; then
+            sleep 1.0
+            CUR_UDC="$(cat "${G}/UDC" 2>/dev/null || true)"
+            if [ -z "${CUR_UDC}" ]; then
+                bind_udc || true
+            else
+                STATE="$(cat "/sys/class/udc/${UDC}/state" 2>/dev/null || true)"
+                LINK_STATE="$(cat "/sys/kernel/debug/usb/${UDC}/link_state" 2>/dev/null || true)"
+                if [ "${LINK_STATE}" = "Disconnected" ] || [ "${STATE}" != "configured" ]; then
+                    log_kmsg "Rebinding USB gadget on replug (state=${STATE}, link=${LINK_STATE})"
+                    echo "" > "${G}/UDC" 2>/dev/null || true
+                    sleep 0.2
+                    bind_udc || true
+                fi
+            fi
+        fi
+    fi
+
+    [ "${RUNNING}" -eq 1 ] || break
+    sleep 1 &
+    SLEEP_PID="$!"
+    wait "${SLEEP_PID}" 2>/dev/null || true
+    kill "${SLEEP_PID}" 2>/dev/null || true
+    SLEEP_PID=""
+done
+
+echo "" > "${G}/UDC" 2>/dev/null || true
+if [ -n "${ADBD_PID}" ] && kill -0 "${ADBD_PID}" 2>/dev/null; then
+    kill "${ADBD_PID}" 2>/dev/null || true
+    wait "${ADBD_PID}" 2>/dev/null || true
+fi
+exit 0
 EOF
 chmod 0755 "${STAGE_DIR}/usr/local/sbin/openpenos-usb-gadget.sh"
 
@@ -201,6 +323,8 @@ Before=sysinit.target
 [Service]
 Type=simple
 ExecStart=/usr/local/sbin/openpenos-usb-gadget.sh
+KillMode=control-group
+TimeoutStopSec=5
 Restart=always
 RestartSec=2
 
@@ -314,24 +438,14 @@ EOF
 mkdir -p "${STAGE_DIR}/etc/udev/rules.d"
 cat > "${STAGE_DIR}/usr/local/sbin/openpenos-usb-replug.sh" << 'EOF'
 #!/bin/sh
-(
-    sleep 0.8
-    UDC="$(ls /sys/class/udc 2>/dev/null | head -n 1 || true)"
-    [ -z "${UDC}" ] && exit 0
-    STATE="$(cat "/sys/class/udc/${UDC}/state" 2>/dev/null || true)"
-    if [ "${STATE}" != "configured" ]; then
-        systemctl restart openpenos-usb-gadget.service 2>/dev/null || true
-        sleep 0.3
-        echo disconnect > "/sys/class/udc/${UDC}/soft_connect" 2>/dev/null || true
-        sleep 0.2
-        echo connect > "/sys/class/udc/${UDC}/soft_connect" 2>/dev/null || true
-    fi
-) >/dev/null 2>&1 &
+systemctl kill -s USR1 --kill-who=main openpenos-usb-gadget.service 2>/dev/null || true
 exit 0
 EOF
 chmod 0755 "${STAGE_DIR}/usr/local/sbin/openpenos-usb-replug.sh"
 
 cat > "${STAGE_DIR}/etc/udev/rules.d/99-openpenos-usb-replug.rules" << 'EOF'
+SUBSYSTEM=="udc", ACTION=="change", RUN+="/usr/local/sbin/openpenos-usb-replug.sh"
+SUBSYSTEM=="android_usb", ACTION=="change", ENV{USB_STATE}=="DISCONNECTED", RUN+="/usr/local/sbin/openpenos-usb-replug.sh"
 SUBSYSTEM=="power_supply", KERNEL=="usb", ACTION=="change", ENV{POWER_SUPPLY_ONLINE}=="1", RUN+="/usr/local/sbin/openpenos-usb-replug.sh"
 SUBSYSTEM=="typec", KERNEL=="port0-partner", ACTION=="add", RUN+="/usr/local/sbin/openpenos-usb-replug.sh"
 EOF
