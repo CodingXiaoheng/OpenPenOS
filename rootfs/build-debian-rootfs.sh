@@ -29,7 +29,7 @@ cleanup_mounts() {
 }
 trap cleanup_mounts EXIT
 
-PKGS="systemd,systemd-sysv,systemd-timesyncd,udev,dbus,kmod,procps,iproute2,iputils-ping,openssh-server,alsa-utils,ffmpeg,i2c-tools,evtest,v4l-utils,libdrm-tests,iw,wpasupplicant,wireless-regdb,bluez,rfkill,less,nano,ca-certificates,curl,weston,seatd,libseat1,libgl1-mesa-dri,libegl-mesa0,libgles2-mesa,mesa-utils-bin,libcairo2,libpangocairo-1.0-0,libpng16-16,libjpeg62-turbo,libwebp7,libcurl4,libsqlite3-0,libopencv-video406,libopencv-calib3d406,libopencv-features2d406,libopencv-imgproc406,libopencv-core406,fonts-wqy-microhei"
+PKGS="systemd,systemd-sysv,systemd-timesyncd,udev,dbus,kmod,procps,iproute2,iputils-ping,openssh-server,alsa-utils,ffmpeg,gstreamer1.0-plugins-base,gstreamer1.0-plugins-good,gstreamer1.0-alsa,gstreamer1.0-libav,glib-networking,i2c-tools,evtest,v4l-utils,libdrm-tests,iw,wpasupplicant,wireless-regdb,bluez,rfkill,less,nano,ca-certificates,curl,weston,seatd,libseat1,libgl1-mesa-dri,libegl-mesa0,libgles2-mesa,mesa-utils-bin,libcairo2,libpangocairo-1.0-0,libpng16-16,libjpeg62-turbo,libwebp7,libcurl4,libsqlite3-0,libopencv-video406,libopencv-calib3d406,libopencv-features2d406,libopencv-imgproc406,libopencv-core406,fonts-wqy-microhei"
 
 if [ ! -x "${STAGE_DIR}/bin/bash" ]; then
     rm -rf "${STAGE_DIR}"
@@ -621,6 +621,11 @@ ln -sf /etc/systemd/system/openpenos-miniapp.service \
 for unit in apt-daily.timer apt-daily-upgrade.timer e2scrub_all.timer fstrim.timer systemd-networkd-wait-online.service; do
     ln -sf /dev/null "${STAGE_DIR}/etc/systemd/system/${unit}"
 done
+
+# Unversioned library symlinks and data dirs expected by stock MiniApps (e.g. NetEase Cloud Music)
+ln -sf libcurl.so.4 "${STAGE_DIR}/usr/lib/aarch64-linux-gnu/libcurl.so"
+ln -sf libsqlite3.so.0 "${STAGE_DIR}/usr/lib/aarch64-linux-gnu/libsqlite3.so"
+mkdir -p "${STAGE_DIR}/userdisk/Favorite/netease" "${STAGE_DIR}/userdisk/Favorite/logs/netease"
 
 # Clean apt package cache inside rootfs to keep image compact
 rm -rf "${STAGE_DIR}/var/cache/apt/archives/"*.deb "${STAGE_DIR}/var/lib/apt/lists/"*
