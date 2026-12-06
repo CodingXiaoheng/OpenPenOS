@@ -30,14 +30,14 @@ boot_b: bootmenu
 	BOARD=$(BOARD) JOBS=$(JOBS) ./tools/pack-boot-b.sh
 
 openfalcon: sysroot
-	$(MAKE) -C openfalcon -j$(JOBS) CROSS_COMPILE=aarch64-linux-gnu- SYSROOT=$(CURDIR)/build/bookworm-sysroot
+	$(MAKE) -C openfalcon -j$(JOBS) BOARD=$(BOARD) CROSS_COMPILE=aarch64-linux-gnu- SYSROOT=$(CURDIR)/build/bookworm-sysroot
 
 aid: sysroot
 	./scripts/setup-openpen-ai.sh
 	$(MAKE) -C services/openpen-aid -j$(JOBS) TARGET=aarch64
 
 rootfs: openfalcon aid
-	./rootfs/build-debian-rootfs.sh
+	BOARD=$(BOARD) ./rootfs/build-debian-rootfs.sh
 
 clean:
 	rm -rf build out

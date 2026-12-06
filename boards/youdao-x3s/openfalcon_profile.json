@@ -1,0 +1,58 @@
+{
+  "boardId": "youdao-x3s",
+  "platformId": "x3s_platform",
+  "theme": "theme-x3s",
+  "deviceModel": "Youdao Dictionary Pen X3S",
+  "shortModel": "Youdao X3S",
+  "osName": "OpenPenOS",
+  "osVersion": "OpenPenOS 1.0",
+  "fallbackSn": "OPENPENOS-X3S",
+  "fallbackSku": "OVERHEAD_X3S_SKU_CHN_STD",
+  "defaultFontFamily": "WenQuanYi Micro Hei",
+  "defaultHomeAppId": "openpen-home",
+  "topPanelAppId": "",
+  "protectedResidentAppIds": [],
+  "bootServices": [],
+  "desktopFallbackPlatforms": ["x3s_platform"],
+  "iconFallbackKeys": ["x3s_platform", "theme-coco", "default"],
+  "screen": {
+    "width": 800,
+    "height": 254,
+    "xOffset": 0,
+    "yOffset": 113,
+    "surfaceWidth": 800,
+    "surfaceHeight": 480,
+    "stripMode": true,
+    "gripRightRotates180": true
+  },
+  "quirks": {
+    "readOnlyStockFs": false,
+    "useStockJsapiExport": false,
+    "useStockPackageBridge": false,
+    "resolveHomeAliasFromRegistry": false,
+    "suppressSliderEcho": false,
+    "interceptStockTextEdit": false,
+    "filterSyntheticKeepAwakeTap": false,
+    "enableStockEdgeGestures": false
+  },
+  "hal": {
+    "backlightPath": "/sys/class/backlight/backlight/brightness",
+    "backlightMax": 255,
+    "backlightDefault": 65,
+    "backlightDim": 12,
+    "batteryPaths": [
+      "/sys/class/power_supply/battery",
+      "/sys/class/power_supply/rk817-battery"
+    ],
+    "wifiIface": "wlan0",
+    "alsaCard": 0,
+    "alsaVolumeControl": "DAC Playback Volume",
+    "alsaFallbackControl": "DAC",
+    "volumeCurve": "rk817_db",
+    "volumeRawMin": 148,
+    "volumeRawMax": 252,
+    "powerKeyCode": 116,
+    "penTipKeyCodes": [183, 184],
+    "funcKeyCodes": [115, 1, 158]
+  }
+}

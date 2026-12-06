@@ -7,6 +7,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BOARD="${BOARD:-youdao-x3s}"
 OUT_TAR="${ROOT_DIR}/out/openpenos-debian-bookworm-arm64.tar.gz"
 STAGE_DIR="${ROOT_DIR}/build/debian-rootfs"
 DEBIAN_MIRROR="${DEBIAN_MIRROR:-http://mirrors.ustc.edu.cn/debian}"
@@ -66,9 +67,9 @@ sed -i "s|^root:[^:]*:|root:${PASS_HASH}:|" "${STAGE_DIR}/etc/shadow"
 sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin yes/' "${STAGE_DIR}/etc/ssh/sshd_config" 2>/dev/null || true
 
 # Copy built kernel modules into usr/lib/modules (preserving usrmerge /lib -> usr/lib symlink)
-if [ -d "${ROOT_DIR}/out/youdao-x3s/modules/lib/modules" ]; then
+if [ -d "${ROOT_DIR}/out/${BOARD}/modules/lib/modules" ]; then
     mkdir -p "${STAGE_DIR}/usr/lib/modules"
-    cp -a "${ROOT_DIR}/out/youdao-x3s/modules/lib/modules/"* "${STAGE_DIR}/usr/lib/modules/"
+    cp -a "${ROOT_DIR}/out/${BOARD}/modules/lib/modules/"* "${STAGE_DIR}/usr/lib/modules/"
 fi
 
 # 1. Hardware Watchdog seamless takeover by systemd PID 1 (prevents 25s U-Boot WDT reset)
@@ -651,9 +652,15 @@ Unit=openpenos-dns-sync.service
 WantedBy=multi-user.target
 EOF
 
-# 6. Install OpenFalcon clean-room MiniApp runtime if built
-if [ -x "${ROOT_DIR}/openfalcon/build/aarch64/miniapp" ]; then
+# 6. Install OpenFalcon clean-room MiniApp runtime and board DeviceProfile if built
+if [ -x "${ROOT_DIR}/openfalcon/build/openpenos-${BOARD}/miniapp" ]; then
+    make -C "${ROOT_DIR}/openfalcon" BOARD="${BOARD}" CROSS_COMPILE=aarch64-linux-gnu- SYSROOT="${ROOT_DIR}/build/bookworm-sysroot" DESTDIR="${STAGE_DIR}" install
+elif [ -x "${ROOT_DIR}/openfalcon/build/aarch64/miniapp" ]; then
     make -C "${ROOT_DIR}/openfalcon" CROSS_COMPILE=aarch64-linux-gnu- SYSROOT="${ROOT_DIR}/build/bookworm-sysroot" DESTDIR="${STAGE_DIR}" install
+fi
+if [ -f "${ROOT_DIR}/boards/${BOARD}/openfalcon_profile.json" ]; then
+    install -d "${STAGE_DIR}/etc/openfalcon"
+    install -m 0644 "${ROOT_DIR}/boards/${BOARD}/openfalcon_profile.json" "${STAGE_DIR}/etc/openfalcon/device_profile.json"
 fi
 
 # 6b. Install OpenPenOS AI Daemon (openpen-aid) + ONNX/Sherpa runtime + default models if built
@@ -703,7 +710,7 @@ Environment=XDG_RUNTIME_DIR=/run/weston
 Environment=WAYLAND_DISPLAY=wayland-0
 Environment=TZ=Asia/Shanghai
 ExecStartPre=/bin/sh -c "for i in $(seq 1 50); do [ -S /run/weston/wayland-0 ] && exit 0; sleep 0.1; done; exit 1"
-ExecStart=/usr/bin/miniapp --x3s-strip
+ExecStart=/usr/bin/miniapp
 Restart=always
 RestartSec=1
 
