@@ -14,9 +14,10 @@ PROFILE_JSON="${REPO_ROOT}/openfalcon/profiles/youdao-x7pro-stock.json"
 X7P_SSH_HOST="${X7P_SSH_HOST:-root@192.168.55.1}"
 X7P_SSH_PORT="${X7P_SSH_PORT:-22}"
 X7P_PASS_FILE="${X7P_PASS_FILE:-}"
+X7P_SSH_CTL="${X7P_SSH_CTL:-${HOME}/.ssh/master-${X7P_SSH_HOST}:${X7P_SSH_PORT}}"
 ACTION="${1:-deploy}"
 
-SSH_OPTS=(-o StrictHostKeyChecking=no -o ConnectTimeout=10 -p "${X7P_SSH_PORT}")
+SSH_OPTS=(-o StrictHostKeyChecking=no -o ConnectTimeout=30 -p "${X7P_SSH_PORT}")
 
 cleanup_askpass=""
 cleanup() {
@@ -27,6 +28,14 @@ cleanup() {
 trap cleanup EXIT
 
 run_ssh() {
+    if [[ -S "${X7P_SSH_CTL}" ]] && ssh -S "${X7P_SSH_CTL}" -O check "${X7P_SSH_HOST}" >/dev/null 2>&1; then
+        ssh -o ControlMaster=no -o ControlPath="${X7P_SSH_CTL}" "${SSH_OPTS[@]}" "${X7P_SSH_HOST}" "$@"
+        return $?
+    fi
+    if [[ "${X7P_REUSE_ONLY:-0}" == "1" ]]; then
+        echo "[!] Active SSH ControlMaster socket not found at ${X7P_SSH_CTL}" >&2
+        return 255
+    fi
     if [[ -n "${X7P_PASS_FILE}" && -f "${X7P_PASS_FILE}" ]]; then
         if [[ -z "${cleanup_askpass}" ]]; then
             cleanup_askpass="$(mktemp)"
@@ -85,17 +94,23 @@ case "${1:-status}" in
     start)
         stop_stock_dictpen
         sleep 0.3
+        EXTRA_SOCK=""
+        if ps -ef | grep -q '[p]m-guard'; then
+            rm -f /var/run/miniapp-dbg.socket.real
+            EXTRA_SOCK="/var/run/miniapp-dbg.socket.real"
+        fi
         cd /oem/YoudaoDictPen/output
         LD_LIBRARY_PATH="${OF_ROOT}/lib:/oem/YoudaoDictPen/output/libs:/etc/miniapp/jsapis:/etc/miniapp/messageknife" \
         XDG_RUNTIME_DIR="/var/run" \
         OPENFALCON_PROFILE="${OF_ROOT}/device_profile.json" \
         OPENFALCON_SOCKET="${OF_SOCK}" \
+        OPENFALCON_EXTRA_SOCKET="${EXTRA_SOCK}" \
             nohup /usr/bin/miniapp > "${OF_LOG}" 2>&1 < /dev/null &
         echo "OpenFalcon started (PID=$!, log=${OF_LOG}, socket=${OF_SOCK})"
         ;;
     stop)
         killall -9 miniapp 2>/dev/null || true
-        rm -f "${OF_SOCK}"
+        rm -f "${OF_SOCK}" /var/run/miniapp-dbg.socket.real
         echo "OpenFalcon stopped."
         ;;
     restore)
